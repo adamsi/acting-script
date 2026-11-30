@@ -16,6 +16,8 @@ export interface Line {
   character_id: string;
   text: string;
   spoken_text: string;
+  /** the actor's own note for a line of their character ("פעולה"); shown before the line in brackets */
+  action: string;
   has_audio: boolean;
   /** audio exists and matches the current text + voice */
   fresh: boolean;
@@ -61,6 +63,8 @@ export interface DraftLine {
   speaker: string; // DraftCharacter.key
   text: string;
   spoken_text: string;
+  /** only for the user's own lines; at most MAX_ACTION characters */
+  action?: string;
 }
 export interface Draft {
   title: string;

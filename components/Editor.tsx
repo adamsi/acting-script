@@ -1,4 +1,5 @@
 'use client';
+import { MAX_ACTION } from '@/lib/text';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { apiBlob, newKey, pickVoice, playBlob, unlockAudio } from '@/lib/client';
@@ -205,6 +206,17 @@ export function LinesEditor({
               </button>
             </div>
             <AutoTextarea label={`${t('stepLines')} ${i + 1}`} className="field resize-none text-xl leading-relaxed" value={l.text} onChange={(v) => update(l.key, { text: v })} />
+            {mine && (
+              <input
+                className="field text-base"
+                dir="auto"
+                maxLength={MAX_ACTION}
+                placeholder={t('action')}
+                aria-label={`${t('action')} ${i + 1}`}
+                value={l.action ?? ''}
+                onChange={(e) => update(l.key, { action: e.target.value.slice(0, MAX_ACTION) })}
+              />
+            )}
             {onRegenerate && !mine && (
               <div className="flex items-center gap-2">
                 <input

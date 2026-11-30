@@ -5,6 +5,15 @@ export const hasLetters = (s: string) => /[\p{L}\p{N}]/u.test(s);
 const DIRECTION_RE = /(\([^)]*\)|\[[^\]]*\])/;
 
 /** Text that is actually spoken: stage directions in (parentheses) / [brackets] are removed. */
+/** Longest "פעולה" an actor can attach to one of their lines. */
+export const MAX_ACTION = 70;
+
+/** A line as shown to the actor: their action, if they wrote one, in brackets before the text. */
+export function withAction(text: string, action: string | undefined | null): string {
+  const a = (action || '').replace(/[()\[\]]/g, '').trim();
+  return a ? `(${a}) ${text}` : text;
+}
+
 export function spokenText(text: string): string {
   return text
     .split(DIRECTION_RE)

@@ -266,6 +266,7 @@ export function draftFromScript(s: Script): Draft {
       speaker: l.character_id,
       text: l.text,
       spoken_text: l.spoken_text,
+      action: l.action || '',
     })),
     my: s.my_character_id || '',
   };

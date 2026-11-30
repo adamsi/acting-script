@@ -21,3 +21,15 @@ describe('estimated cost', () => {
     expect(costOf(0, 10)).toBe(0);
   });
 });
+
+import { withAction } from '../lib/text';
+
+describe('the actor\'s action on a line', () => {
+  it('goes before the line in brackets, and only when something was written', () => {
+    expect(withAction('שלום לך', 'לפתות')).toBe('(לפתות) שלום לך');
+    expect(withAction('שלום לך', '')).toBe('שלום לך');
+    expect(withAction('שלום לך', '   ')).toBe('שלום לך');
+    expect(withAction('שלום לך', undefined)).toBe('שלום לך');
+    expect(withAction('שלום לך', '(לאיים)')).toBe('(לאיים) שלום לך');
+  });
+});

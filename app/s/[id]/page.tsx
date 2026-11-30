@@ -1,4 +1,5 @@
 'use client';
+import { withAction } from '@/lib/text';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
@@ -245,7 +246,7 @@ function Scene() {
                     #{i + 1}
                   </span>
                   <span className="mt-1 block text-lg leading-snug" dir="auto">
-                    {l.text}
+                    {mine ? withAction(l.text, l.action) : l.text}
                   </span>
                 </button>
               </li>

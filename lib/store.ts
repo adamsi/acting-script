@@ -2,7 +2,7 @@ import { HttpError } from './errors';
 import { db } from './db';
 import { audioHash, isCurrentAiRecording, ownAudioHash } from './inworld';
 import { assertWordCount, type ScriptLimits } from './limits';
-import { spokenText } from './text';
+import { MAX_ACTION, spokenText } from './text';
 import type { Character, Draft, Line, Script, ScriptSummary } from './types';
 
 export function spokenOf(line: { text: string; spoken_text: string }): string {
@@ -31,7 +31,7 @@ export async function getScript(userId: string, id: string): Promise<Script | nu
     where script_id = ${id} order by idx`) as unknown as Character[];
   const voiceOf = new Map(characters.map((c) => [c.id, c.voice_id]));
   const rows = await sql`
-    select id, idx, character_id, text, spoken_text, audio is not null as has_audio,
+    select id, idx, character_id, text, spoken_text, action, audio is not null as has_audio,
            audio_hash, audio_timings, audio_source
     from lines where script_id = ${id} order by idx`;
   const lines: Line[] = rows.map((r) => {
@@ -48,6 +48,8 @@ export async function getScript(userId: string, id: string): Promise<Script | nu
       character_id: r.character_id,
       text: r.text,
       spoken_text: r.spoken_text,
+      // an action belongs to the actor's own lines only
+      action: r.character_id === s.my_character_id ? r.action : '',
       has_audio: r.has_audio,
       fresh,
       source: r.has_audio ? (own ? 'own' : 'ai') : null,
@@ -122,12 +124,13 @@ export async function saveScript(
     for (const [idx, l] of d.lines.entries()) {
       const character_id = charId.get(l.speaker);
       if (!character_id) throw new Error(`Line ${idx + 1} has an unknown speaker`);
+      const action = l.speaker === d.my ? (l.action || '').replace(/\s+/g, ' ').trim().slice(0, MAX_ACTION) : '';
       if (l.id && existingLines.has(l.id)) {
         await tx`update lines set idx = ${idx}, character_id = ${character_id}, text = ${l.text},
-                 spoken_text = ${l.spoken_text || ''} where id = ${l.id}`;
+                 spoken_text = ${l.spoken_text || ''}, action = ${action} where id = ${l.id}`;
         existingLines.delete(l.id);
       } else {
-        fresh.push({ script_id: scriptId, idx, character_id, text: l.text, spoken_text: l.spoken_text || '' });
+        fresh.push({ script_id: scriptId, idx, character_id, text: l.text, spoken_text: l.spoken_text || '', action });
       }
     }
     if (fresh.length) await tx`insert into lines ${tx(fresh as never[])}`;

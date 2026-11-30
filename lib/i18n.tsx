@@ -205,6 +205,7 @@ const dict = {
     'טקסט בסוגריים הוא הוראת בימוי — מוצג אבל לא נאמר',
     'Text in (parentheses) is a stage direction — shown but not spoken',
   ],
+  action: ['פעולה', 'Action'],
   pronunciation: ['הגייה: כתיב פונטי או ‎/IPA/', 'Pronunciation: phonetic spelling or /IPA/'],
   needRecording: ['שורות בלי הקלטה עדכנית. בלי הקלטה השורה תוצג כטקסט בלבד.', 'lines have no up-to-date recording. Without one the line is shown as text only.'],
   createRecordings: ['צור הקלטות', 'Create recordings'],
