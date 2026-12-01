@@ -121,18 +121,25 @@ export async function saveScript(
       (await tx`select id from lines where script_id = ${scriptId}`).map((r) => r.id as string)
     );
     const fresh: Record<string, unknown>[] = [];
+    const changed: string[][] = [];
     for (const [idx, l] of d.lines.entries()) {
       const character_id = charId.get(l.speaker);
       if (!character_id) throw new Error(`Line ${idx + 1} has an unknown speaker`);
       const action = l.speaker === d.my ? (l.action || '').replace(/\s+/g, ' ').trim().slice(0, MAX_ACTION) : '';
       if (l.id && existingLines.has(l.id)) {
-        await tx`update lines set idx = ${idx}, character_id = ${character_id}, text = ${l.text},
-                 spoken_text = ${l.spoken_text || ''}, action = ${action} where id = ${l.id}`;
+        changed.push([l.id, String(idx), character_id, l.text, l.spoken_text || '', action]);
         existingLines.delete(l.id);
       } else {
         fresh.push({ script_id: scriptId, idx, character_id, text: l.text, spoken_text: l.spoken_text || '', action });
       }
     }
+    // All the existing lines in one statement: one round trip to the database instead of one per line.
+    if (changed.length)
+      await tx`
+        update lines set idx = v.idx::int, character_id = v.character_id::uuid, text = v.text,
+               spoken_text = v.spoken_text, action = v.action
+        from (values ${tx(changed as never)}) as v(id, idx, character_id, text, spoken_text, action)
+        where lines.id = v.id::uuid and lines.script_id = ${scriptId}`;
     if (fresh.length) await tx`insert into lines ${tx(fresh as never[])}`;
     if (existingLines.size) await tx`delete from lines where id in ${tx([...existingLines])}`;
     if (existingChars.size) await tx`delete from characters where id in ${tx([...existingChars])}`;

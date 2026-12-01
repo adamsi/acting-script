@@ -5,7 +5,7 @@ import { api, apiBlob, draftFromScript, ensureAudio, playBlob, unlockAudio, useC
 import { useI18n } from '@/lib/i18n';
 import type { Draft, DraftLine, Script, Voice } from '@/lib/types';
 import { CharactersEditor, LinesEditor, draftProblem } from '@/components/Editor';
-import { Overlay, Page, Status, TopBar } from '@/components/ui';
+import { Overlay, Page, ProgressCard, Status, TopBar } from '@/components/ui';
 
 export default function Settings() {
   const { id } = useParams<{ id: string }>();
@@ -133,6 +133,13 @@ export default function Settings() {
         </div>
       </div>
 
+      {saving && !(progress && progress[1] > 0) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/90 p-6" data-saving>
+          <div className="w-full max-w-md">
+            <ProgressCard title={t('saving')} estimateMs={2500} />
+          </div>
+        </div>
+      )}
       {progress && progress[1] > 0 && <Overlay title={t('recording')} done={progress[0]} total={progress[1]} />}
     </>
   );
