@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { api, clipStart, clipUrl, getAudio, spokenOf } from '@/lib/client';
 import { reduce, start, type Kind, type PlayerEvent, type PState } from '@/lib/player';
-import { segments, withAction, wordsSpoken } from '@/lib/text';
+import { segments, wordsSpoken } from '@/lib/text';
+import { ActionTag } from './ui';
 import type { Line, Script } from '@/lib/types';
 
 function LineText({ text, spoken, activeRef, plain }: { text: string; spoken: number; activeRef?: React.Ref<HTMLSpanElement>; plain?: boolean }) {
@@ -246,7 +247,10 @@ export default function Player({
                   </button>
                 </>
               ) : mine || st.phase === 'waiting' ? (
-                <LineText text={mine ? withAction(line!.text, line!.action) : line!.text} spoken={0} plain />
+                <>
+                  <LineText text={line!.text} spoken={0} plain />
+                  {mine && <ActionTag action={line!.action} />}
+                </>
               ) : (
                 <LineText text={line!.text} spoken={spoken} activeRef={activeWord} />
               )}
@@ -259,7 +263,8 @@ export default function Player({
                   return (
                     <p key={l.id} dir="auto" className="text-lg leading-snug text-dim">
                       <b className={m ? 'text-mine/80' : 'text-other/80'}>{nameOf.get(l.character_id)}: </b>
-                      {m && memorize ? '…' : m ? withAction(l.text, l.action) : l.text}
+                      {m && memorize ? '…' : l.text}
+                      {m && !memorize && <ActionTag action={l.action} />}
                     </p>
                   );
                 })}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { UserButton } from '@clerk/nextjs';
 import { useI18n } from '@/lib/i18n';
+import { actionLabel } from '@/lib/text';
 import { LangMenu } from './LangMenu';
 
 export function TopBar({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
@@ -116,6 +117,17 @@ export function ProgressCard({ title, hint, done, total, estimateMs }: { title: 
       {hint && <p className="text-dim">{hint}</p>}
     </div>
   );
+}
+
+/** The actor's action, after their line: in brackets and green. Renders nothing when there is none. */
+export function ActionTag({ action }: { action: string | undefined | null }) {
+  const label = actionLabel(action);
+  return label ? (
+    <span className="text-emerald-400" data-action>
+      {' '}
+      {label}
+    </span>
+  ) : null;
 }
 
 /**

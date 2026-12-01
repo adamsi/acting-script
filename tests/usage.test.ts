@@ -22,14 +22,14 @@ describe('estimated cost', () => {
   });
 });
 
-import { withAction } from '../lib/text';
+import { actionLabel } from '../lib/text';
 
 describe('the actor\'s action on a line', () => {
-  it('goes before the line in brackets, and only when something was written', () => {
-    expect(withAction('שלום לך', 'לפתות')).toBe('(לפתות) שלום לך');
-    expect(withAction('שלום לך', '')).toBe('שלום לך');
-    expect(withAction('שלום לך', '   ')).toBe('שלום לך');
-    expect(withAction('שלום לך', undefined)).toBe('שלום לך');
-    expect(withAction('שלום לך', '(לאיים)')).toBe('(לאיים) שלום לך');
+  it('is put in brackets, and is nothing when nothing was written', () => {
+    expect(actionLabel('לפתות')).toBe('(לפתות)');
+    expect(actionLabel('')).toBe('');
+    expect(actionLabel('   ')).toBe('');
+    expect(actionLabel(undefined)).toBe('');
+    expect(actionLabel('(לאיים)')).toBe('(לאיים)');
   });
 });

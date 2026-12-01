@@ -1,5 +1,4 @@
 'use client';
-import { withAction } from '@/lib/text';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
@@ -9,7 +8,7 @@ import type { Line, RecordingMode, Script } from '@/lib/types';
 import Player from '@/components/Player';
 import Recorder from '@/components/Recorder';
 import Select from '@/components/Select';
-import { Overlay, Page, Status, TopBar } from '@/components/ui';
+import { ActionTag, Overlay, Page, Status, TopBar } from '@/components/ui';
 
 const RATES = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
@@ -246,7 +245,8 @@ function Scene() {
                     #{i + 1}
                   </span>
                   <span className="mt-1 block text-lg leading-snug" dir="auto">
-                    {mine ? withAction(l.text, l.action) : l.text}
+                    {l.text}
+                    {mine && <ActionTag action={l.action} />}
                   </span>
                 </button>
               </li>

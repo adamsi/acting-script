@@ -8,10 +8,10 @@ const DIRECTION_RE = /(\([^)]*\)|\[[^\]]*\])/;
 /** Longest "פעולה" an actor can attach to one of their lines. */
 export const MAX_ACTION = 70;
 
-/** A line as shown to the actor: their action, if they wrote one, in brackets before the text. */
-export function withAction(text: string, action: string | undefined | null): string {
+/** The actor's action as shown after their line: in brackets, or '' when they wrote none. */
+export function actionLabel(action: string | undefined | null): string {
   const a = (action || '').replace(/[()\[\]]/g, '').trim();
-  return a ? `(${a}) ${text}` : text;
+  return a ? `(${a})` : '';
 }
 
 export function spokenText(text: string): string {
