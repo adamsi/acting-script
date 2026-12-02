@@ -12,7 +12,8 @@ const MAX_CHARS = 1800;
 
 /** `apiKey`: a personal key for this request; otherwise the shared INWORLD_API_KEY is used. */
 function headers(apiKey?: string) {
-  const key = apiKey || process.env.INWORLD_API_KEY;
+  // a pasted key can carry a space, a line break or an invisible mark; none of them belong in it
+  const key = (apiKey || process.env.INWORLD_API_KEY || '').replace(/[^\x21-\x7e]/g, '');
   if (!key) throw new Error('INWORLD_API_KEY is not configured');
   return { Authorization: `Basic ${key}`, 'Content-Type': 'application/json' };
 }
@@ -83,8 +84,26 @@ export interface SynthResult extends Synth {
   characters: number;
 }
 
+/**
+ * A request to Inworld that is tried a second time when the connection itself fails, and that says why
+ * when it fails again (Node only says "fetch failed").
+ */
+async function reach(url: string, init: RequestInit): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(url, init);
+    } catch (e) {
+      if (attempt >= 1) {
+        const cause = (e as { cause?: { code?: string; message?: string } }).cause;
+        throw new Error(`Could not reach Inworld (${cause?.code || cause?.message || (e instanceof Error ? e.message : e)})`);
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+}
+
 async function synthOne(text: string, voiceId: string, apiKey?: string): Promise<Synth & { end: number }> {
-  const res = await fetch(`${BASE}/tts/v1/voice`, {
+  const res = await reach(`${BASE}/tts/v1/voice`, {
     method: 'POST',
     headers: headers(apiKey),
     body: JSON.stringify({

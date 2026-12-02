@@ -10,7 +10,23 @@ import type { Draft, DraftCharacter, Gender, Line, Script, Voice } from './types
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json');
-  const res = await fetch(`/api${path}`, { ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { ...init, headers });
+  } catch (first) {
+    // The request never reached the server (the browser reports "Failed to fetch"): a dropped connection,
+    // or something on the device blocking it. Requests that are safe to repeat are tried once more.
+    const method = (init.method || 'GET').toUpperCase();
+    const repeatable = method !== 'POST' || /^\/lines\/[^/]+\/audio/.test(path);
+    try {
+      if (!repeatable) throw first;
+      await new Promise((r) => setTimeout(r, 1000));
+      res = await fetch(`/api${path}`, { ...init, headers });
+    } catch (e) {
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      throw Object.assign(new Error(`Network error: ${method} /api${path.split('?')[0]} (${e instanceof Error ? e.message : e})`), { code: offline ? 'offline' : 'network' });
+    }
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { code: body.code, status: res.status });
