@@ -60,4 +60,10 @@ textarea, input, select { font: inherit; }
 .gap-bar { animation: gap-fill linear forwards; }
 @media (prefers-reduced-motion: reduce) { .sheet, .bar-live { animation: none; } }
 /* the browser's own date and time pickers, in the app's dark colours */
-input[type="date"], input[type="time"] { color-scheme: dark; }
+/* On iPhones a date field has a width of its own and spills out of a narrow form unless it is told to shrink. */
+input[type="date"], input[type="time"] {
+  color-scheme: dark; -webkit-appearance: none; appearance: none;
+  display: block; box-sizing: border-box; min-width: 0; max-width: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: start; min-height: 1.5em; }
+.field { box-sizing: border-box; min-width: 0; max-width: 100%; }

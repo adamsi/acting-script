@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/client';
 import { useI18n, type Key } from '@/lib/i18n';
-import { addDays, clock, dateOf, minutes, occursOn, slotProblem, today, weekStart, type Rehearsal } from '@/lib/rehearsal-core';
+import { addDays, clock, dateOf, occursOn, slotProblem, today, weekStart, type Rehearsal } from '@/lib/rehearsal-core';
 import { STUDIO_RULES } from '@/lib/studio-rules';
+import Select from '@/components/Select';
 import { TopBar } from '@/components/ui';
 
 const FIRST_HOUR = 6;
@@ -41,10 +42,28 @@ interface Form {
   id?: string;
   title: string;
   day: string;
-  start: string;
-  end: string;
+  /** minutes from midnight */
+  start: number;
+  end: number;
   weekly: boolean;
   until: string;
+}
+
+/** The hours offered for a rehearsal: every quarter of an hour of the studio's day (plus the booking's own, if it is another). */
+function timeOptions(from: number, to: number, own: number) {
+  const list: number[] = [];
+  for (let m = from; m <= to; m += 15) list.push(m);
+  if (!list.includes(own)) list.push(own);
+  return list.sort((x, y) => x - y).map((m) => ({ value: String(m), label: m === 1440 ? '24:00' : clock(m) }));
+}
+
+/** Drawn, so no browser or font can flip it in a right-to-left page. */
+function Chevron({ to }: { to: 'left' | 'right' }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden data-chevron={to}>
+      <path d={to === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
+  );
 }
 
 function Sheet({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
@@ -59,7 +78,7 @@ function Sheet({ children, onClose, label }: { children: ReactNode; onClose: () 
         role="dialog"
         aria-modal
         aria-label={label}
-        className="sheet flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl border border-line bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-3xl"
+        className="sheet flex max-h-[92dvh] w-full min-w-0 flex-col gap-4 overflow-y-auto overflow-x-hidden rounded-t-3xl border border-line bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto -mt-2 h-1.5 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden />
@@ -151,23 +170,20 @@ export default function Rehearsals() {
   const on = (day: string) => events.filter((r) => occursOn(r, day));
 
   function openNew(day: string, start: number) {
-    const from = Math.max(0, Math.min(start, 1440 - 60));
+    const from = Math.max(FIRST_HOUR * 60, Math.min(start, 1440 - 60));
     setFormError('');
-    setForm({ title: '', day, start: clock(from), end: clock(Math.min(from + 120, 1440)), weekly: false, until: '' });
+    setForm({ title: '', day, start: from, end: Math.min(from + 120, 1440), weekly: false, until: '' });
   }
 
   function openEdit(r: Rehearsal) {
     setDetail(null);
     setFormError('');
-    setForm({ id: r.id, title: r.title, day: r.day, start: clock(r.start), end: clock(r.end), weekly: r.weekly, until: r.until ?? '' });
+    setForm({ id: r.id, title: r.title, day: r.day, start: r.start, end: r.end, weekly: r.weekly, until: r.until ?? '' });
   }
 
   async function save() {
     if (!form) return;
-    const start = minutes(form.start);
-    // midnight as an end time means the end of the day
-    const end = form.end === '00:00' ? 1440 : minutes(form.end);
-    const body = { title: form.title, day: form.day, start, end, weekly: form.weekly, until: form.weekly && form.until ? form.until : null };
+    const body = { title: form.title, day: form.day, start: form.start, end: form.end, weekly: form.weekly, until: form.weekly && form.until ? form.until : null };
     const problem = slotProblem(body);
     if (problem) return setFormError(t(PROBLEMS[problem]));
     setBusy(true);
@@ -206,47 +222,42 @@ export default function Rehearsals() {
   return (
     <>
       <TopBar title={t('toolRehearsals')} back="/" />
-      <main className="mx-auto flex w-full max-w-4xl flex-col gap-3 p-3 pb-24 sm:p-4">
-        <div>
+      <main className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-3 p-3 pb-28 sm:p-4">
+        <div className="flex items-center gap-2">
           <button className="btn btn-sm" aria-expanded={rules} onClick={() => setRules(!rules)}>
             <span aria-hidden>📋</span> {t('calRules')} <span aria-hidden>{rules ? '▴' : '▾'}</span>
           </button>
-          {rules && (
-            <div className="card mt-2 flex flex-col gap-3 p-4 text-[0.95rem] leading-relaxed" dir="rtl" lang="he" data-rules>
-              {STUDIO_RULES.map((p, i) =>
-                typeof p === 'string' ? (
-                  <p key={i}>{p}</p>
-                ) : (
-                  <ol key={i} className="flex list-decimal flex-col gap-1.5 ps-6">
-                    {p.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ol>
-                )
-              )}
-            </div>
-          )}
+          <span className="flex-1" />
+          <Segmented label={t('calView')} value={view} onChange={setView} options={[['day', t('calDay')], ['week', t('calWeek')]]} />
         </div>
+        {rules && (
+          <div className="card flex flex-col gap-3 p-4 text-[0.95rem] leading-relaxed" dir="rtl" lang="he" data-rules>
+            {STUDIO_RULES.map((p, i) =>
+              typeof p === 'string' ? (
+                <p key={i}>{p}</p>
+              ) : (
+                <ol key={i} className="flex list-decimal flex-col gap-1.5 ps-6">
+                  {p.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ol>
+              )
+            )}
+          </div>
+        )}
 
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 flex-1 truncate text-2xl font-bold">{fmt(sel, { month: 'long', year: 'numeric' })}</h2>
-          <button className="btn btn-primary min-h-11 px-4" onClick={() => openNew(sel, Math.max(FIRST_HOUR * 60, sel === todayDay ? Math.ceil(nowMin / 60) * 60 : 18 * 60))}>
-            + {t('calNewShort')}
-          </button>
-        </div>
-        <div className="flex items-center gap-2">
           <button className="btn btn-sm" onClick={() => setSel(todayDay)}>
             {t('calToday')}
           </button>
-          {/* back is towards where reading starts: the arrow points right in Hebrew */}
-          <button className="btn btn-sm px-3.5 text-xl" aria-label={t(view === 'week' ? 'calPrevWeek' : 'calPrevDay')} onClick={() => setSel(addDays(sel, -step))}>
-            {rtl ? '›' : '‹'}
+          {/* Earlier days are where reading starts: on the right in Hebrew, so "previous" points right and "next" points left. */}
+          <button className="btn btn-sm px-2.5" data-nav="prev" aria-label={t(view === 'week' ? 'calPrevWeek' : 'calPrevDay')} onClick={() => setSel(addDays(sel, -step))}>
+            <Chevron to={rtl ? 'right' : 'left'} />
           </button>
-          <button className="btn btn-sm px-3.5 text-xl" aria-label={t(view === 'week' ? 'calNextWeek' : 'calNextDay')} onClick={() => setSel(addDays(sel, step))}>
-            {rtl ? '‹' : '›'}
+          <button className="btn btn-sm px-2.5" data-nav="next" aria-label={t(view === 'week' ? 'calNextWeek' : 'calNextDay')} onClick={() => setSel(addDays(sel, step))}>
+            <Chevron to={rtl ? 'left' : 'right'} />
           </button>
-          <span className="flex-1" />
-          <Segmented label={t('calView')} value={view} onChange={setView} options={[['day', t('calDay')], ['week', t('calWeek')]]} />
         </div>
 
         {error && (
@@ -309,7 +320,7 @@ export default function Rehearsals() {
                     <button
                       key={r.id}
                       className={`absolute inset-x-0.5 overflow-hidden rounded-lg py-1 text-start leading-tight sm:inset-x-1 sm:px-2 sm:text-xs ${
-                        compact ? 'px-0.5 text-[0.68rem]' : 'px-2 text-xs'
+                        compact ? 'px-0.5 text-[0.68rem]' : 'px-2.5 text-[0.82rem]'
                       } ${r.mine ? 'bg-mine text-[#1a1300]' : 'border-s-[3px] border-other bg-[#1d3442] text-ink'}`}
                       aria-label={`${name}, ${span(r)}${r.title ? `, ${r.title}` : ''}`}
                       style={{ top: 12 + ((from - FIRST_HOUR * 60) / 60) * HOUR_PX + 1, height }}
@@ -328,7 +339,7 @@ export default function Rehearsals() {
                             {compact && r.weekly && <span className="sm:hidden" aria-hidden>↻</span>}
                           </span>
                         )}
-                        <b className={`block min-w-0 overflow-hidden whitespace-nowrap ${compact ? 'sm:text-ellipsis' : 'text-ellipsis text-[0.8rem]'}`}>
+                        <b className={`block min-w-0 overflow-hidden whitespace-nowrap ${compact ? 'sm:text-ellipsis' : 'text-ellipsis text-[0.95rem]'}`}>
                           {compact ? name.split(' ')[0] : name}
                         </b>
                       </span>
@@ -359,9 +370,24 @@ export default function Rehearsals() {
         <p className="text-center text-sm text-dim">{t('calHint')}</p>
       </main>
 
+      {/* a round button in the corner, so it hides as little of the day as possible */}
+      <button
+        className="btn btn-primary fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] end-4 z-20 h-14 min-h-0 w-14 rounded-full p-0 shadow-[0_6px_20px_rgb(0_0_0/0.55)]"
+        aria-label={t('calNew')}
+        title={t('calNew')}
+        data-new
+        // .btn sets its own corners and padding, which win over utility classes; the dark edge keeps it apart from a rehearsal under it
+        style={{ borderRadius: 9999, padding: 0, border: '3px solid var(--color-bg)' }}
+        onClick={() => openNew(sel, sel === todayDay ? Math.ceil(nowMin / 60) * 60 : 18 * 60)}
+      >
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
+
       {form && (
         <Sheet onClose={() => !busy && setForm(null)} label={t(form.id ? 'calEditTitle' : 'calNew')}>
-          <div className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-4">
             <h2 className="text-2xl font-bold">{t(form.id ? 'calEditTitle' : 'calNew')}</h2>
             <Field label={t('calTitle')}>
               <input className="field" dir="auto" maxLength={80} placeholder={t('calTitlePh')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
@@ -371,10 +397,23 @@ export default function Rehearsals() {
             </Field>
             <div className="flex gap-3">
               <Field label={t('calStart')}>
-                <input className="field" type="time" step={900} value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
+                <Select
+                  className="w-full min-w-0"
+                  label={t('calStart')}
+                  value={String(form.start)}
+                  options={timeOptions(FIRST_HOUR * 60, 1440 - 15, form.start)}
+                  // the end keeps its distance from the start
+                  onChange={(v) => setForm({ ...form, start: Number(v), end: Math.min(1440, Number(v) + Math.max(15, form.end - form.start)) })}
+                />
               </Field>
               <Field label={t('calEnd')}>
-                <input className="field" type="time" step={900} value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
+                <Select
+                  className="w-full min-w-0"
+                  label={t('calEnd')}
+                  value={String(form.end)}
+                  options={timeOptions(form.start + 15, 1440, form.end).filter((o) => Number(o.value) > form.start)}
+                  onChange={(v) => setForm({ ...form, end: Number(v) })}
+                />
               </Field>
             </div>
             <div className="flex flex-col gap-1.5">
