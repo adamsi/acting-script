@@ -69,12 +69,16 @@ export default function NewScene() {
     if (!f) return;
     setError('');
     if (f.size > MAX_BYTES) return setError(t('tooBig'));
-    setFile(f);
     setBusy('parse');
     try {
+      // Read the file once, now, and keep the bytes. On iPhone / iPad / Mac the picked file is only a
+      // temporary reference: by the time the scene is saved, minutes later, Safari may no longer be able
+      // to read it, and the upload fails with "Load failed".
+      const bytes = await f.arrayBuffer();
+      setFile(new File([bytes], f.name, { type: f.type }));
       // The script is read in the browser, by code: no AI. Stage directions are put in ( ).
       const [{ readScript }, { parseForLearning }] = await Promise.all([import('@/lib/script/read'), import('@/lib/learn-parse')]);
-      const parsed = parseForLearning(await readScript(await f.arrayBuffer(), f.name), [t('placeholderA'), t('placeholderB')]);
+      const parsed = parseForLearning(await readScript(bytes, f.name), [t('placeholderA'), t('placeholderB')]);
       const v = await api<Voice[]>(`/voices?lang=${parsed.language}`);
       setVoices(v);
       setRecognized(parsed.recognized);
@@ -92,10 +96,18 @@ export default function NewScene() {
     setError('');
     setBusy('save');
     try {
-      const form = new FormData();
-      form.append('data', JSON.stringify({ ...draft, recording_mode: mode }));
-      if (file) form.append('file', file);
-      const { id } = await api<{ id: string }>('/scripts', { method: 'POST', body: form });
+      const send = (withFile: boolean) => {
+        const form = new FormData();
+        form.append('data', JSON.stringify({ ...draft, recording_mode: mode }));
+        if (withFile && file) form.append('file', file);
+        return api<{ id: string }>('/scripts', { method: 'POST', body: form });
+      };
+      // The original file is kept only so it can be opened later. If the upload cannot get through with
+      // it, the scene is saved without it rather than not at all.
+      const { id } = await send(true).catch((e) => {
+        if (file && ((e as { code?: string }).code === 'network' || (e as { status?: number }).status === 413)) return send(false);
+        throw e;
+      });
       if (mode === 'own') return router.replace(`/s/${id}?record=1`); // the scene page opens the recorder
       const script = await api<Script>(`/scripts/${id}`);
       setBusy('record');

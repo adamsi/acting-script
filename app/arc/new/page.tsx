@@ -23,16 +23,23 @@ export default function NewArc() {
   const [progress, setProgress] = useState<{ done: number; total: number; name: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  function add(list: FileList | File[] | null | undefined) {
+  async function add(list: FileList | File[] | null | undefined) {
     if (!list) return;
     setError('');
+    const picked = Array.from(list); // before the input is cleared
     const next = [...files];
-    for (const f of Array.from(list)) {
+    for (const f of picked) {
       if (f.size > MAX_BYTES) {
         setError(`${f.name}: ${t('arcTooBig')}`);
         continue;
       }
-      if (!next.some((o) => o.name === f.name && o.size === f.size)) next.push(f);
+      if (next.some((o) => o.name === f.name && o.size === f.size)) continue;
+      try {
+        // keep the bytes now: on Apple devices a picked file can stop being readable a few minutes later
+        next.push(new File([await f.arrayBuffer()], f.name, { type: f.type }));
+      } catch {
+        setError(`${f.name}: ${t('errBroken')}`);
+      }
     }
     if (next.length > MAX_ARC_FILES) setError(t('arcTooMany').replace('{n}', String(MAX_ARC_FILES)));
     // episodes in order: "פרק 2" before "פרק 10"

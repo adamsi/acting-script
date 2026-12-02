@@ -97,6 +97,12 @@ export default function Recorder({ script, lines, onClose }: { script: Script; l
     setError('');
     player.current?.pause();
     if (file.size > MAX_UPLOAD_BYTES) return setError(t('recUploadTooBig'));
+    // keep the bytes: on Apple devices a picked file can stop being readable before it is uploaded
+    try {
+      file = new File([await file.arrayBuffer()], file.name, { type: file.type });
+    } catch {
+      return setError(t('recUploadBad'));
+    }
     const url = URL.createObjectURL(file);
     const length = await new Promise<number>((resolve) => {
       const a = new Audio();
