@@ -75,6 +75,21 @@ create table if not exists app_settings (
 alter table lines add column if not exists audio_mime text;
 alter table lines add column if not exists audio_source text;
 alter table scripts add column if not exists recording_mode text not null default 'ai';
+alter table scripts add column if not exists play_mode text not null default 'tap';
+create table if not exists rehearsals (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null,
+  user_name text not null default '',
+  title text not null default '',
+  day text not null,
+  start_min int not null,
+  end_min int not null,
+  weekly boolean not null default false,
+  until text,
+  skipped jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+create index if not exists rehearsals_day_idx on rehearsals(day);
 create index if not exists lines_script_idx on lines(script_id, idx);
 create index if not exists characters_script_idx on characters(script_id, idx);
 `;

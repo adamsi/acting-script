@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { api, ensureAudio, linesToRecord, preloadClips, spokenOf, unlockAudio, useConfig } from '@/lib/client';
+import { api, appSpeaks, ensureAudio, linesToRecord, preloadClips, unlockAudio, useConfig } from '@/lib/client';
 import { useI18n } from '@/lib/i18n';
-import type { Line, RecordingMode, Script } from '@/lib/types';
+import { PLAY_MODES, type Line, type PlayMode, type RecordingMode, type Script } from '@/lib/types';
 import Player from '@/components/Player';
 import Recorder from '@/components/Recorder';
 import Select from '@/components/Select';
@@ -102,6 +102,12 @@ function Scene() {
     await api(`/scripts/${id}`, { method: 'PATCH', body: JSON.stringify({ recording_mode }) }).catch(() => {});
   }
 
+  async function setPlayMode(play_mode: PlayMode) {
+    if (!script || script.play_mode === play_mode) return;
+    setScript({ ...script, play_mode });
+    await api(`/scripts/${id}`, { method: 'PATCH', body: JSON.stringify({ play_mode }) }).catch(() => {});
+  }
+
   async function remove() {
     if (!confirm(t('deleteSceneConfirm'))) return;
     try {
@@ -123,7 +129,10 @@ function Scene() {
   const missing = linesToRecord(script);
   // With AI voices switched off (admin panel) the lines can only be recorded by the user.
   const own = script.recording_mode === 'own' || !aiVoices;
-  const others = script.my_character_id ? script.lines.filter((l) => l.character_id !== script.my_character_id && !!spokenOf(l)) : [];
+  /** every line the app plays (the actor's own too, when both speakers are looped) */
+  const others = script.my_character_id ? script.lines.filter((l) => appSpeaks(script, l)) : [];
+  const playLabel = { tap: t('playTap'), loop_both: t('playLoopBoth'), loop_other: t('playLoopOther') };
+  const playDesc = { tap: t('playTapDesc'), loop_both: t('playLoopBothDesc'), loop_other: t('playLoopOtherDesc') };
   const resumeAt = script.last_line_idx > 0 && script.last_line_idx < script.lines.length ? script.last_line_idx : 0;
 
   return (
@@ -206,6 +215,16 @@ function Scene() {
         </div>
 
         <div className="card flex flex-col gap-4 p-4">
+          <div className="flex flex-col gap-2 text-lg">
+            <span className="font-semibold">{t('playMode')}</span>
+            <Select
+              label={t('playMode')}
+              value={script.play_mode}
+              options={PLAY_MODES.map((m) => ({ value: m, label: playLabel[m] }))}
+              onChange={(v) => setPlayMode(v as PlayMode)}
+            />
+            <p className="text-base leading-snug text-dim">{playDesc[script.play_mode]}</p>
+          </div>
           <label className="flex items-center gap-3 text-lg">
             <input type="checkbox" className="h-6 w-6 accent-amber-400" checked={memorize} onChange={(e) => setMemorize(e.target.checked)} />
             {t('memorize')}

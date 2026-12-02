@@ -16,6 +16,11 @@ there are two tools:
   kept exactly as written, and the check screen can fix anything the code got wrong (rename or add
   characters, change a speaker, merge, split at the cursor, add or delete a speech). The reading
   code is `lib/script/`, shared in spirit with the standalone Chubbuck Table project.
+- **יומן חזרות (Rehearsal diary)** — a shared calendar of the studio: everyone sees every booking, books
+  free hours for themselves (once or every week) and can change only their own. Overlapping bookings are
+  refused. The studio rules open from a button above the calendar.
+- **מאגר סצינות (Scene library)** — a link to the shared Google Drive folder, and a formatter that turns an
+  uploaded scene into a Word file in the Chubbuck Israel layout, ready to add to the folder.
 
 ## How script learning works
 

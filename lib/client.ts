@@ -29,7 +29,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { code: body.code, status: res.status });
+    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { code: body.code, status: res.status, data: body.data });
   }
   return res;
 }
@@ -124,7 +124,7 @@ export function preloadClips(script: Script, from = 0, count = 3) {
   let n = 0;
   for (let i = Math.max(0, from); i < script.lines.length && n < count; i++) {
     const l = script.lines[i];
-    if (l.character_id === script.my_character_id || !l.has_audio) continue;
+    if (!appSpeaks(script, l) || !l.has_audio) continue;
     clipUrl(l).catch(() => {});
     n++;
   }
@@ -134,6 +134,63 @@ export function preloadClips(script: Script, from = 0, count = 3) {
 export function clipStart(line: Pick<Line, 'timings' | 'source'>): number {
   const first = line.source === 'ai' ? line.timings?.[0]?.[0] : undefined;
   return typeof first === 'number' && first > 0.15 ? Math.max(0, first - 0.08) : 0;
+}
+
+/** A silent recording of the given length (8-bit mono, 8 kHz: about 8KB a second). */
+function silentWav(seconds: number): Blob {
+  const rate = 8000;
+  const n = Math.max(1, Math.round(seconds * rate));
+  const buf = new ArrayBuffer(44 + n);
+  const v = new DataView(buf);
+  const str = (at: number, s: string) => [...s].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)));
+  str(0, 'RIFF');
+  v.setUint32(4, 36 + n, true);
+  str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true);
+  str(36, 'data');
+  v.setUint32(40, n, true);
+  new Uint8Array(buf, 44).fill(128);
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+/**
+ * A pause of the given length, played as silent audio on the shared element rather than timed with a
+ * timer: with the screen locked (driving, riding) timers are held back and a player that goes quiet is
+ * suspended, while one that keeps playing carries on. Returns a function that cancels the pause.
+ */
+export function playSilence(seconds: number, onEnd: () => void): () => void {
+  const a = getAudio();
+  const url = URL.createObjectURL(silentWav(seconds));
+  let over = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const finish = () => {
+    if (over) return;
+    over = true;
+    onEnd();
+  };
+  // The silence could not be played: wait with a timer instead.
+  const fallback = () => {
+    if (!over && timer === undefined) timer = setTimeout(finish, seconds * 1000);
+  };
+  a.addEventListener('ended', finish);
+  a.addEventListener('error', fallback);
+  a.src = url;
+  a.playbackRate = 1;
+  a.play().catch(fallback);
+  return () => {
+    over = true;
+    clearTimeout(timer);
+    a.removeEventListener('ended', finish);
+    a.removeEventListener('error', fallback);
+    a.pause();
+    URL.revokeObjectURL(url);
+  };
 }
 
 export function forgetClip(line: Pick<Line, 'id' | 'hash'>) {
@@ -162,7 +219,7 @@ export async function ensureAudio(
   const only = opts.lineIds ? new Set(opts.lineIds) : null;
   const todo = script.lines.filter((l) => {
     if (only && !only.has(l.id)) return false;
-    if (!only && !opts.allCharacters && l.character_id === script.my_character_id) return false;
+    if (!only && !opts.allCharacters && !appSpeaks(script, l)) return false;
     if (!spokenOf(l)) return false;
     return opts.force || !l.fresh;
   });
@@ -193,10 +250,15 @@ export async function ensureAudio(
   };
 }
 
+/** Whether the app plays this line: the other characters' lines, and the actor's own when both speakers are looped. */
+export function appSpeaks(script: Pick<Script, 'my_character_id' | 'play_mode'>, l: Pick<Line, 'character_id' | 'text' | 'spoken_text'>): boolean {
+  return !!spokenOf(l) && (l.character_id !== script.my_character_id || script.play_mode === 'loop_both');
+}
+
 /** The lines the app speaks that have no up-to-date recording. */
 export function linesToRecord(script: Script): Line[] {
   if (!script.my_character_id) return [];
-  return script.lines.filter((l) => l.character_id !== script.my_character_id && !l.fresh && !!spokenOf(l));
+  return script.lines.filter((l) => appSpeaks(script, l) && !l.fresh);
 }
 
 /**
@@ -285,5 +347,6 @@ export function draftFromScript(s: Script): Draft {
       action: l.action || '',
     })),
     my: s.my_character_id || '',
+    play_mode: s.play_mode,
   };
 }

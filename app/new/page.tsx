@@ -1,10 +1,10 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { api, draftFromParsed, ensureAudio, useConfig } from '@/lib/client';
+import { api, draftFromParsed, ensureAudio, pickVoice, useConfig } from '@/lib/client';
 import { errorText, useI18n, useUploadLimits, type Key } from '@/lib/i18n';
 import { ReadError } from '@/lib/script/types';
-import type { Draft, RecordingMode, Script, Voice } from '@/lib/types';
+import type { Draft, PlayMode, RecordingMode, Script, Voice } from '@/lib/types';
 import { CharactersEditor, LinesEditor, draftProblem } from '@/components/Editor';
 import { Page, ProgressCard, Stepper, TopBar } from '@/components/ui';
 
@@ -56,6 +56,8 @@ export default function NewScene() {
   // With AI voices switched off (admin panel) only own recordings are possible.
   const aiVoices = config?.aiVoices !== false;
   const mode: RecordingMode = aiVoices ? chosen : 'own';
+  // Waiting for a tap unless the user chooses a hands-free loop.
+  const [playMode, setPlayMode] = useState<PlayMode>('tap');
   const [busy, setBusy] = useState<'' | 'parse' | 'save' | 'record'>('');
   const [progress, setProgress] = useState<[number, number]>([0, 0]);
   const [error, setError] = useState('');
@@ -96,9 +98,14 @@ export default function NewScene() {
     setError('');
     setBusy('save');
     try {
+      // When both speakers are looped the app speaks the user's lines too, so their character needs a voice as well.
+      const used = new Set(draft.characters.filter((c) => c.key !== draft.my).map((c) => c.voice_id));
+      const characters = draft.characters.map((c) =>
+        playMode === 'loop_both' && mode === 'ai' && c.key === draft.my && !c.voice_id ? { ...c, voice_id: pickVoice(c.gender, voices, used) } : c
+      );
       const send = (withFile: boolean) => {
         const form = new FormData();
-        form.append('data', JSON.stringify({ ...draft, recording_mode: mode }));
+        form.append('data', JSON.stringify({ ...draft, characters, recording_mode: mode, play_mode: playMode }));
         if (withFile && file) form.append('file', file);
         return api<{ id: string }>('/scripts', { method: 'POST', body: form });
       };
@@ -174,7 +181,16 @@ export default function NewScene() {
         )}
 
         {!busy && step === 3 && draft && (
-          <div className="flex flex-col gap-3" role="radiogroup" aria-label={t('chooseRecording')}>
+          <div className="flex flex-col gap-3" role="radiogroup" aria-label={t('choosePlayMode')}>
+            <p className="text-xl font-semibold">{t('choosePlayMode')}</p>
+            <ModeCard selected={playMode === 'tap'} onSelect={() => setPlayMode('tap')} icon="👆" title={t('playTap')} desc={t('playTapDesc')} />
+            <ModeCard selected={playMode === 'loop_both'} onSelect={() => setPlayMode('loop_both')} icon="🔁" title={t('playLoopBoth')} desc={t('playLoopBothDesc')} />
+            <ModeCard selected={playMode === 'loop_other'} onSelect={() => setPlayMode('loop_other')} icon="🎧" title={t('playLoopOther')} desc={t('playLoopOtherDesc')} />
+          </div>
+        )}
+
+        {!busy && step === 3 && draft && (
+          <div className="mt-4 flex flex-col gap-3" role="radiogroup" aria-label={t('chooseRecording')}>
             <p className="text-xl font-semibold">{t('chooseRecording')}</p>
             {aiVoices ? (
               <ModeCard selected={mode === 'ai'} onSelect={() => setMode('ai')} icon="✨" title={t('modeAi')} desc={t('modeAiDesc')} />

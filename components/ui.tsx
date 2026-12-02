@@ -21,7 +21,10 @@ export function TopBar({ title, back, right }: { title: string; back?: string; r
       <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">{title}</h1>
       {right ?? (
         <>
-          <LangMenu />
+          {/* On a phone an inner page keeps the room for its title; the language is chosen on the main menu. */}
+          <span className={back ? 'hidden sm:contents' : 'contents'}>
+            <LangMenu />
+          </span>
           <UserButton />
         </>
       )}

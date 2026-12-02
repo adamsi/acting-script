@@ -3,7 +3,9 @@ export class HttpError extends Error {
   constructor(
     public status: number,
     public code: string,
-    message: string
+    message: string,
+    /** details the app can use to say the same thing in the user's language */
+    public data?: Record<string, unknown>
   ) {
     super(message);
   }

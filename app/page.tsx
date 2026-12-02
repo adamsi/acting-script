@@ -3,17 +3,14 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useConfig } from '@/lib/client';
 import { useI18n } from '@/lib/i18n';
-import { Chevron, Page, TopBar } from '@/components/ui';
+import { Page, TopBar } from '@/components/ui';
 
 function ToolCard({ href, title, desc, tint, icon }: { href: string; title: string; desc: string; tint: string; icon: ReactNode }) {
   return (
-    <Link href={href} className="card group flex items-center gap-4 p-5 transition-colors hover:border-ink/30 active:bg-card2">
-      <span className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl ${tint}`}>{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-2xl font-bold leading-snug">{title}</span>
-        <span className="mt-1 block leading-snug text-dim">{desc}</span>
-      </span>
-      <Chevron className="text-2xl text-dim" />
+    <Link href={href} className="card group flex min-h-44 flex-col gap-3 p-4 transition-colors hover:border-ink/30 active:bg-card2 sm:p-5">
+      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${tint}`}>{icon}</span>
+      <span className="block text-xl font-bold leading-tight">{title}</span>
+      <span className="block text-[0.95rem] leading-snug text-dim">{desc}</span>
     </Link>
   );
 }
@@ -28,13 +25,14 @@ export default function Home() {
       <TopBar title={t('appName')} />
       <Page>
         <p className="pt-2 text-xl text-dim">{t('chooseTool')}</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <ToolCard
           href="/learn"
           title={t('toolLearn')}
           desc={t('toolLearnDesc')}
           tint="bg-mine/15 text-mine"
           icon={
-            <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden {...stroke}>
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
               {/* script page with a speech bubble */}
               <path d="M12 6h16l8 8v14" />
               <path d="M28 6v8h8" />
@@ -50,7 +48,7 @@ export default function Home() {
           desc={t('toolChubbuckDesc')}
           tint="bg-other/15 text-other"
           icon={
-            <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden {...stroke}>
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
               {/* table */}
               <rect x="6" y="9" width="36" height="30" rx="3" />
               <path d="M6 17h36M6 25h36M6 32h36M28 17v22M18 17v22" />
@@ -63,7 +61,7 @@ export default function Home() {
           desc={t('toolArcDesc')}
           tint="bg-rose-400/15 text-rose-300"
           icon={
-            <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden {...stroke}>
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
               {/* a path through the scenes */}
               <path d="M8 38c6-2 6-12 12-13s6 6 12 3 4-16 8-18" />
               <circle cx="8" cy="38" r="2.5" />
@@ -79,13 +77,41 @@ export default function Home() {
           desc={t('toolStepsDesc')}
           tint="bg-emerald-400/15 text-emerald-300"
           icon={
-            <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden {...stroke}>
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
               {/* steps going up */}
               <path d="M6 40h9v-9h9v-9h9v-9h9" />
               <path d="M6 40h36" />
             </svg>
           }
         />
+        <ToolCard
+          href="/rehearsals"
+          title={t('toolRehearsals')}
+          desc={t('toolRehearsalsDesc')}
+          tint="bg-orange-400/15 text-orange-300"
+          icon={
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+              {/* calendar */}
+              <rect x="7" y="10" width="34" height="31" rx="4" />
+              <path d="M7 19h34M16 6v8M32 6v8" />
+              <path d="M15 27h5M24 27h5M15 34h5" />
+            </svg>
+          }
+        />
+        <ToolCard
+          href="/scenes"
+          title={t('toolScenes')}
+          desc={t('toolScenesDesc')}
+          tint="bg-violet-400/15 text-violet-300"
+          icon={
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+              {/* folder of scenes */}
+              <path d="M6 14a3 3 0 0 1 3-3h9l4 5h17a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" />
+              <path d="M16 27h16M16 33h10" />
+            </svg>
+          }
+        />
+        </div>
         {config?.admin && (
           <Link href="/admin" className="btn mt-4 self-start">
             ⚙ {t('admin')}

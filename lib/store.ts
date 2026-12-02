@@ -3,7 +3,7 @@ import { db } from './db';
 import { audioHash, isCurrentAiRecording, ownAudioHash } from './inworld';
 import { assertWordCount, type ScriptLimits } from './limits';
 import { MAX_ACTION, spokenText } from './text';
-import type { Character, Draft, Line, Script, ScriptSummary } from './types';
+import { PLAY_MODES, type Character, type Draft, type Line, type Script, type ScriptSummary } from './types';
 
 export function spokenOf(line: { text: string; spoken_text: string }): string {
   return (line.spoken_text || '').trim() || spokenText(line.text);
@@ -23,7 +23,7 @@ export async function listScripts(userId: string): Promise<ScriptSummary[]> {
 export async function getScript(userId: string, id: string): Promise<Script | null> {
   const sql = await db();
   const [s] = await sql`
-    select id, title, author, language, my_character_id, recording_mode, last_line_idx, original_name
+    select id, title, author, language, my_character_id, recording_mode, play_mode, last_line_idx, original_name
     from scripts where id = ${id} and user_id = ${userId}`;
   if (!s) return null;
   const characters = (await sql`
@@ -147,6 +147,8 @@ export async function saveScript(
     await tx`update scripts set my_character_id = ${charId.get(d.my) ?? null} where id = ${scriptId}`;
     if (d.recording_mode === 'ai' || d.recording_mode === 'own')
       await tx`update scripts set recording_mode = ${d.recording_mode} where id = ${scriptId}`;
+    if (d.play_mode && PLAY_MODES.includes(d.play_mode))
+      await tx`update scripts set play_mode = ${d.play_mode} where id = ${scriptId}`;
     return scriptId;
   });
 }

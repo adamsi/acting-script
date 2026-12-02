@@ -8,7 +8,7 @@ import type { Draft, DraftCharacter, DraftLine, Gender, Voice } from '@/lib/type
 
 type SetDraft = (fn: (d: Draft) => Draft) => void;
 
-export function CharactersEditor({ draft, setDraft, voices, voicesEnabled = true }: { draft: Draft; setDraft: SetDraft; voices: Voice[]; voicesEnabled?: boolean }) {
+export function CharactersEditor({ draft, setDraft, voices, voicesEnabled = true, mineSpoken = false }: { draft: Draft; setDraft: SetDraft; voices: Voice[]; voicesEnabled?: boolean; /** the app speaks the actor's own lines too, so their character needs a voice */ mineSpoken?: boolean }) {
   const { t, lang } = useI18n();
   const [previewing, setPreviewing] = useState('');
 
@@ -70,7 +70,7 @@ export function CharactersEditor({ draft, setDraft, voices, voicesEnabled = true
             >
               {mine ? `✓ ${t('thisIsMe')}` : t('thisIsMe')}
             </button>
-            {!mine && voicesEnabled && (
+            {(!mine || mineSpoken) && voicesEnabled && (
               <div className="flex flex-wrap items-center gap-2">
                 <Select
                   className={`w-28 ${c.gender === 'unknown' ? 'border-mine! text-mine!' : ''}`}

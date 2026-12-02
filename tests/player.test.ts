@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reduce, start, type Kind, type PlayerEvent, type PState } from '../lib/player';
+import { gapSeconds, reduce, speechPace, spokenSeconds, start, type Kind, type PlayerEvent, type PState } from '../lib/player';
 import { segments, spokenText, wordsSpoken } from '../lib/text';
 
 const run = (kinds: Kind[], s: PState, ...evs: PlayerEvent[]) => evs.reduce((st, ev) => reduce(kinds, st, ev), s);
@@ -165,5 +165,51 @@ describe('Chubbuck worksheet', () => {
     });
     expect(file.subarray(0, 2).toString()).toBe('PK'); // a .docx is a zip archive
     expect(file.length).toBeGreaterThan(2000);
+  });
+});
+
+describe('loop playback (hands free)', () => {
+  const k: Kind[] = ['other', 'mine', 'silent', 'mine'];
+  const go = (mode: 'loop_both' | 'loop_other', s: PState, ...evs: PlayerEvent[]) => evs.reduce((st, ev) => reduce(k, st, ev, mode), s);
+
+  it('both speakers: plays every line without a tap and starts over at the end', () => {
+    let s = start(k, 0, 'loop_both');
+    expect(s).toMatchObject({ idx: 0, phase: 'speaking' });
+    s = go('loop_both', s, 'ended');
+    expect(s).toMatchObject({ idx: 1, phase: 'speaking' }); // my line is played too
+    s = go('loop_both', s, 'ended');
+    expect(s).toMatchObject({ idx: 2, phase: 'pausing' });
+    s = go('loop_both', s, 'ended', 'ended');
+    expect(s).toMatchObject({ idx: 4, phase: 'restarting' });
+    s = go('loop_both', s, 'ended');
+    expect(s).toMatchObject({ idx: 0, phase: 'speaking' });
+  });
+
+  it('other speaker only: my lines are a silence that ends by itself', () => {
+    let s = start(k, 1, 'loop_other');
+    expect(s).toMatchObject({ idx: 1, phase: 'pausing' });
+    s = go('loop_other', s, 'ended', 'ended');
+    expect(s).toMatchObject({ idx: 3, phase: 'pausing' });
+    s = go('loop_other', s, 'ended');
+    expect(s.phase).toBe('restarting');
+    expect(go('loop_other', s, 'tap')).toMatchObject({ idx: 0, phase: 'speaking' }); // a tap skips the beat
+  });
+
+  it('a recording that cannot play does not stop the loop', () => {
+    const s = go('loop_both', start(k, 0, 'loop_both'), 'fail');
+    expect(s).toMatchObject({ idx: 0, phase: 'pausing' });
+    expect(go('loop_both', s, 'ended')).toMatchObject({ idx: 1, phase: 'speaking' });
+  });
+
+  it('the silence for my line is as long as the line', () => {
+    expect(spokenSeconds([[0.4, 1], [1, 3.4]])).toBeCloseTo(3);
+    expect(spokenSeconds(null)).toBe(0);
+    // measured on the scene's recordings: 100 characters in 10 seconds
+    const pace = speechPace([{ text: 'x'.repeat(100), timings: [[0, 10]] }]);
+    expect(pace).toBeCloseTo(0.1);
+    expect(speechPace([])).toBeGreaterThan(0);
+    expect(gapSeconds('x'.repeat(50), null, pace)).toBeCloseTo(50 * 0.1 * 1.15 + 0.5);
+    expect(gapSeconds('', [[0, 4]], pace)).toBeCloseTo(4 * 1.15 + 0.5); // my own recording, when there is one
+    expect(gapSeconds('hi', null, pace)).toBe(1.5);
   });
 });

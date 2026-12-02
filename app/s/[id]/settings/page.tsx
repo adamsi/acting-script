@@ -107,7 +107,7 @@ export default function Settings() {
         <input className="field" dir="auto" aria-label={t('author')} placeholder={t('author')} value={draft.author} onChange={(e) => setDraft((d) => ({ ...d, author: e.target.value }))} />
 
         <h2 className="mt-2 text-2xl font-bold">{t('characters')}</h2>
-        <CharactersEditor draft={draft} setDraft={setDraft} voices={voices} voicesEnabled={aiVoices} />
+        <CharactersEditor draft={draft} setDraft={setDraft} voices={voices} voicesEnabled={aiVoices} mineSpoken={draft.play_mode === 'loop_both'} />
 
         <h2 className="mt-4 text-2xl font-bold">{t('lines')}</h2>
         <LinesEditor draft={draft} setDraft={setDraft} onRegenerate={aiVoices ? regenerateLine : undefined} busyLine={busyLine} />

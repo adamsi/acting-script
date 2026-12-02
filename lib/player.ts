@@ -1,9 +1,13 @@
 // Pure rehearsal state machine. The UI plays audio / waits for taps according to `phase`.
+import type { PlayMode } from './types';
 
 /** mine: the actor speaks it. other: the app speaks it. silent: nothing to speak (only a stage direction). */
 export type Kind = 'mine' | 'other' | 'silent';
-/** speaking: app audio is playing. waiting: waiting for the actor's tap. pausing: short silent beat. */
-export type Phase = 'speaking' | 'waiting' | 'pausing' | 'done';
+/**
+ * speaking: app audio is playing. waiting: waiting for the actor's tap. pausing: a silence (a short beat,
+ * or, in a loop, the time of a line nobody plays). restarting: the beat before a loop starts over.
+ */
+export type Phase = 'speaking' | 'waiting' | 'pausing' | 'restarting' | 'done';
 export type PlayerEvent = 'tap' | 'ended' | 'fail' | 'back' | 'cue';
 
 export interface PState {
@@ -13,36 +17,74 @@ export interface PState {
   nonce: number;
 }
 
-function at(kinds: Kind[], idx: number, nonce: number): PState {
-  if (idx >= kinds.length) return { idx: kinds.length, phase: 'done', nonce };
+function at(kinds: Kind[], idx: number, nonce: number, mode: PlayMode): PState {
+  // A loop never ends: after the last line it starts over.
+  if (idx >= kinds.length) return { idx: kinds.length, phase: mode === 'tap' ? 'done' : 'restarting', nonce };
   const i = Math.max(0, idx);
   const k = kinds[i];
-  return { idx: i, phase: k === 'mine' ? 'waiting' : k === 'other' ? 'speaking' : 'pausing', nonce };
+  // My own line: wait for a tap, or (in a loop) play it / leave a silence of its length.
+  const mine: Phase = mode === 'tap' ? 'waiting' : mode === 'loop_both' ? 'speaking' : 'pausing';
+  return { idx: i, phase: k === 'mine' ? mine : k === 'other' ? 'speaking' : 'pausing', nonce };
 }
 
-export function start(kinds: Kind[], from = 0): PState {
-  return at(kinds, from, 1);
+export function start(kinds: Kind[], from = 0, mode: PlayMode = 'tap'): PState {
+  return at(kinds, from, 1, mode);
 }
 
-export function reduce(kinds: Kind[], s: PState, ev: PlayerEvent): PState {
+export function reduce(kinds: Kind[], s: PState, ev: PlayerEvent, mode: PlayMode = 'tap'): PState {
   const n = s.nonce + 1;
+  const next = s.phase === 'restarting' ? 0 : s.idx + 1;
   switch (ev) {
     case 'tap':
       // On my line: "I finished". On another character's line: skip it.
-      return s.phase === 'done' ? s : at(kinds, s.idx + 1, n);
+      return s.phase === 'done' ? s : at(kinds, next, n, mode);
     case 'ended':
-      // Audio / silent beat finished. Never auto-advances past the actor's own line.
-      return s.phase === 'speaking' || s.phase === 'pausing' ? at(kinds, s.idx + 1, n) : s;
+      // Audio / silence finished. Never auto-advances past a line that waits for the actor's tap.
+      return s.phase === 'speaking' || s.phase === 'pausing' || s.phase === 'restarting' ? at(kinds, next, n, mode) : s;
     case 'fail':
       // Audio could not play: show the text and wait for a tap instead of getting stuck.
-      return s.phase === 'speaking' ? { ...s, phase: 'waiting', nonce: n } : s;
+      // A loop is hands free, so it leaves a silence of the line's length and goes on.
+      return s.phase === 'speaking' ? { ...s, phase: mode === 'tap' ? 'waiting' : 'pausing', nonce: n } : s;
     case 'back':
-      return at(kinds, s.idx - 1, n);
+      return at(kinds, s.idx - 1, n, mode);
     case 'cue': {
       // Replay the last line spoken by the app (the actor's cue).
       let i = s.phase === 'speaking' ? s.idx : s.idx - 1;
       while (i >= 0 && kinds[i] !== 'other') i--;
-      return i < 0 ? s : at(kinds, i, n);
+      return i < 0 ? s : at(kinds, i, n, mode);
     }
   }
+}
+
+type Timings = number[][] | null | undefined;
+
+/** How long the speech in a recording is, from its word timings (0 when unknown). */
+export function spokenSeconds(timings: Timings): number {
+  if (!timings?.length) return 0;
+  return Math.max(0, timings[timings.length - 1][1] - timings[0][0]);
+}
+
+/** Seconds per character of ordinary speech, when the scene has no recordings to measure. */
+const DEFAULT_PACE = 0.075;
+
+/** Seconds per character in this scene, measured on its recordings. */
+export function speechPace(recorded: { text: string; timings: Timings }[]): number {
+  let chars = 0;
+  let seconds = 0;
+  for (const r of recorded) {
+    const s = spokenSeconds(r.timings);
+    if (!s || !r.text.length) continue;
+    chars += r.text.length;
+    seconds += s;
+  }
+  return chars >= 40 ? Math.min(0.15, Math.max(0.04, seconds / chars)) : DEFAULT_PACE;
+}
+
+/**
+ * The silence left for a line the actor says themselves: as long as the line (its recording when there
+ * is one, otherwise its text at the scene's pace), with a little room to start and finish.
+ */
+export function gapSeconds(text: string, timings: Timings, pace: number): number {
+  const speech = spokenSeconds(timings) || text.length * pace;
+  return Math.min(180, Math.max(1.5, speech * 1.15 + 0.5));
 }
