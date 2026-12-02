@@ -59,3 +59,5 @@ textarea, input, select { font: inherit; }
 @keyframes gap-fill { from { width: 0; } to { width: 100%; } }
 .gap-bar { animation: gap-fill linear forwards; }
 @media (prefers-reduced-motion: reduce) { .sheet, .bar-live { animation: none; } }
+/* the browser's own date and time pickers, in the app's dark colours */
+input[type="date"], input[type="time"] { color-scheme: dark; }
