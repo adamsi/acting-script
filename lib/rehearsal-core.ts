@@ -16,8 +16,9 @@ export interface Slot {
 
 export interface Rehearsal extends Slot {
   id: string;
-  /** who booked it */
+  /** who booked it: their name and picture, as their account has them now */
   user_name: string;
+  user_image: string;
   title: string;
   mine: boolean;
   can_edit: boolean;
@@ -75,11 +76,13 @@ export function clash(a: Slot, b: Slot): string | null {
   return null;
 }
 
-/** What a booking must look like. Returns the problem, in English, or '' when it is fine. */
-export function slotProblem(s: Pick<Slot, 'day' | 'start' | 'end' | 'weekly' | 'until'>): string {
-  if (!isDay(s.day)) return 'Choose a date.';
-  if (!Number.isInteger(s.start) || !Number.isInteger(s.end) || s.start < 0 || s.end > 1440) return 'Choose a start and an end time.';
-  if (s.end <= s.start) return 'The end time must be after the start time.';
-  if (s.weekly && s.until !== null && (!isDay(s.until) || s.until < s.day)) return 'The last day must be after the first one.';
+export type SlotProblem = '' | 'bad_date' | 'bad_time' | 'bad_order' | 'bad_until';
+
+/** What a booking must look like. Returns what is wrong with it, or '' when it is fine. */
+export function slotProblem(s: Pick<Slot, 'day' | 'start' | 'end' | 'weekly' | 'until'>): SlotProblem {
+  if (!isDay(s.day)) return 'bad_date';
+  if (!Number.isInteger(s.start) || !Number.isInteger(s.end) || s.start < 0 || s.end > 1440) return 'bad_time';
+  if (s.end <= s.start) return 'bad_order';
+  if (s.weekly && s.until !== null && (!isDay(s.until) || s.until < s.day)) return 'bad_until';
   return '';
 }

@@ -11,13 +11,37 @@ const slotOf = (r: Row): Slot => ({ day: r.day, start: r.start_min, end: r.end_m
 /** The name shown on a booking: the account's name, or the start of its email address. */
 async function nameOf(userId: string): Promise<string> {
   try {
-    const u = await (await clerkClient()).users.getUser(userId);
-    const full = [u.firstName, u.lastName].filter(Boolean).join(' ').trim();
-    return (full || u.username || u.emailAddresses[0]?.emailAddress.split('@')[0] || '').slice(0, 60);
+    return displayName(await (await clerkClient()).users.getUser(userId));
   } catch (e) {
     console.error('could not read the user name from Clerk', e);
     return '';
   }
+}
+
+type Profile = { name: string; image: string; at: number };
+const profiles = new Map<string, Profile>();
+const PROFILE_TTL = 5 * 60_000;
+
+const displayName = (u: { firstName: string | null; lastName: string | null; username: string | null; emailAddresses: { emailAddress: string }[] }) =>
+  ([u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.username || u.emailAddresses[0]?.emailAddress.split('@')[0] || '').slice(0, 60);
+
+/**
+ * The name and picture of each of these users, from their accounts, so a booking always shows them as
+ * they are now. Kept for a few minutes; users that cannot be looked up are left out.
+ */
+async function profilesOf(userIds: string[]): Promise<Map<string, Profile>> {
+  const now = Date.now();
+  const missing = [...new Set(userIds)].filter((id) => !(now - (profiles.get(id)?.at ?? 0) < PROFILE_TTL));
+  try {
+    const client = missing.length ? await clerkClient() : null;
+    for (let i = 0; client && i < missing.length; i += 100) {
+      const page = await client.users.getUserList({ userId: missing.slice(i, i + 100), limit: 100 });
+      for (const u of page.data) profiles.set(u.id, { name: displayName(u), image: u.imageUrl || '', at: now });
+    }
+  } catch (e) {
+    console.error('could not read users from Clerk; bookings show the names they were made with', e);
+  }
+  return profiles;
 }
 
 /** Every rehearsal that falls, or may fall, between the two days. */
@@ -29,7 +53,8 @@ export async function listRehearsals(userId: string, from: string, to: string): 
     where day <= ${to} and (case when weekly then until is null or until >= ${from} else day >= ${from} end)
     order by day, start_min`) as unknown as Row[];
   const admin = rows.some((r) => r.user_id !== userId) && (await isAdmin(userId));
-  return rows.map((r) => ({ id: r.id, user_name: r.user_name, title: r.title, ...slotOf(r), mine: r.user_id === userId, can_edit: r.user_id === userId || admin }));
+  const who = await profilesOf(rows.map((r) => r.user_id));
+  return rows.map((r) => ({ id: r.id, user_name: who.get(r.user_id)?.name || r.user_name, user_image: who.get(r.user_id)?.image ?? '', title: r.title, ...slotOf(r), mine: r.user_id === userId, can_edit: r.user_id === userId || admin }));
 }
 
 /** Reads a booking sent by the calendar. Throws when something is missing or impossible. */
@@ -44,7 +69,7 @@ function clean(body: Record<string, unknown>): Omit<Slot, 'skipped'> & { title: 
     until: weekly && body.until ? String(body.until) : null,
   };
   const problem = slotProblem(s);
-  if (problem) throw new HttpError(400, 'bad_rehearsal', problem);
+  if (problem) throw new HttpError(400, problem, 'This rehearsal cannot be saved: check the date and the hours.');
   return s;
 }
 
@@ -69,12 +94,14 @@ export async function saveRehearsal(userId: string, id: string | null, body: Rec
       skipped = s.weekly ? (own.skipped ?? []) : [];
     }
     const others = (await tx`
-      select id, user_name, title, day, start_min, end_min, weekly, until, skipped from rehearsals
+      select id, user_id, user_name, title, day, start_min, end_min, weekly, until, skipped from rehearsals
       where (weekly and (until is null or until >= ${s.day})) or (not weekly and day >= ${s.day})`) as unknown as Row[];
     for (const o of others) {
       if (o.id === id) continue;
       const day = clash({ ...s, skipped }, slotOf(o));
-      if (day) throw new HttpError(409, 'taken', `The studio is already booked on ${label(day)}, ${clock(o.start_min)}–${clock(o.end_min)}${o.user_name ? ` (${o.user_name})` : ''}.`);
+      if (!day) continue;
+      const by = (await profilesOf([o.user_id])).get(o.user_id)?.name || o.user_name;
+      throw new HttpError(409, 'taken', `The studio is already booked on ${label(day)}, ${clock(o.start_min)}–${clock(o.end_min)}${by ? ` (${by})` : ''}.`, { day, start: o.start_min, end: o.end_min, by });
     }
     if (id) {
       await tx`update rehearsals set title = ${s.title}, day = ${s.day}, start_min = ${s.start}, end_min = ${s.end},

@@ -42,8 +42,8 @@ describe('rehearsal diary', () => {
 
   it('checks a booking', () => {
     expect(slotProblem(slot({}))).toBe('');
-    expect(slotProblem(slot({ end: 600 }))).not.toBe('');
-    expect(slotProblem(slot({ day: 'x' }))).not.toBe('');
-    expect(slotProblem(slot({ weekly: true, until: '2026-11-01' }))).not.toBe('');
+    expect(slotProblem(slot({ end: 600 }))).toBe('bad_order');
+    expect(slotProblem(slot({ day: 'x' }))).toBe('bad_date');
+    expect(slotProblem(slot({ weekly: true, until: '2026-11-01' }))).toBe('bad_until');
   });
 });

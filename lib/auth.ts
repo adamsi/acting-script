@@ -17,7 +17,7 @@ export function route<P = Record<string, string>>(
       if (!userId) return json({ error: 'unauthorized', code: 'unauthorized' }, 401);
       return await fn(req, await ctx.params, userId);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message, code: e.code }, e.status);
+      if (e instanceof HttpError) return json({ error: e.message, code: e.code, data: e.data }, e.status);
       console.error(e);
       return json({ error: e instanceof Error ? e.message : 'server error' }, 500);
     }

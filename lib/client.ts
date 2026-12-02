@@ -29,7 +29,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { code: body.code, status: res.status });
+    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { code: body.code, status: res.status, data: body.data });
   }
   return res;
 }

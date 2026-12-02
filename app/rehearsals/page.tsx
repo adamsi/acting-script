@@ -1,20 +1,41 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/client';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type Key } from '@/lib/i18n';
 import { addDays, clock, dateOf, minutes, occursOn, slotProblem, today, weekStart, type Rehearsal } from '@/lib/rehearsal-core';
 import { STUDIO_RULES } from '@/lib/studio-rules';
-import { UserButton } from '@clerk/nextjs';
 import { TopBar } from '@/components/ui';
 
-// The diary is in English (buttons, days, months); only the studio rules are in Hebrew.
 const FIRST_HOUR = 6;
 const HOURS = 24 - FIRST_HOUR;
 const HOUR_PX = 52;
-const GUTTER = '2.75rem';
+const GUTTER = '2.6rem';
 
-const fmt = (day: string, o: Intl.DateTimeFormatOptions) => dateOf(day).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
 const span = (r: { start: number; end: number }) => `${clock(r.start)}–${clock(r.end)}`;
+/** Hours read left to right in Hebrew too ("18:00–20:00"). */
+const Time = ({ children }: { children: string }) => <span dir="ltr">{children}</span>;
+
+const PROBLEMS: Record<string, Key> = {
+  bad_date: 'calErrDate',
+  bad_time: 'calErrTime',
+  bad_order: 'calErrOrder',
+  bad_until: 'calErrUntil',
+  forbidden: 'calErrForbidden',
+  not_found: 'calErrGone',
+};
+
+/** The picture of the person who booked; their initial when the account has none. */
+function Avatar({ r, size }: { r: Pick<Rehearsal, 'user_name' | 'user_image'>; size: number }) {
+  const box = { width: size, height: size, fontSize: size * 0.5 };
+  return r.user_image ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={r.user_image} alt="" style={box} className="shrink-0 rounded-full bg-card2 object-cover" referrerPolicy="no-referrer" />
+  ) : (
+    <span style={box} className="flex shrink-0 items-center justify-center rounded-full bg-white/25 font-bold" aria-hidden>
+      {(r.user_name || '?').trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
 
 interface Form {
   id?: string;
@@ -76,7 +97,20 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
 }
 
 export default function Rehearsals() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const rtl = lang === 'he';
+  const fmt = (day: string, o: Intl.DateTimeFormatOptions) => dateOf(day).toLocaleDateString(rtl ? 'he-IL' : 'en-US', { ...o, timeZone: 'UTC' });
+  /** What went wrong, in the user's language. */
+  const problemText = (e: unknown): string => {
+    const { code, data } = (e ?? {}) as { code?: string; data?: { day?: string; start?: number; end?: number; by?: string } };
+    if (code === 'taken' && data?.day)
+      return t('calErrTaken')
+        .replace('{day}', fmt(data.day, { weekday: 'long', day: 'numeric', month: 'long' }))
+        .replace('{time}', `\u2066${span({ start: data.start ?? 0, end: data.end ?? 0 })}\u2069`)
+        .replace('{by}', data.by ? ` (${data.by})` : '');
+    if (code && PROBLEMS[code]) return t(PROBLEMS[code]);
+    return e instanceof Error ? e.message : String(e);
+  };
   const [now, setNow] = useState(() => new Date());
   const [sel, setSel] = useState(() => today());
   const [view, setView] = useState<'day' | 'week'>('day');
@@ -135,7 +169,7 @@ export default function Rehearsals() {
     const end = form.end === '00:00' ? 1440 : minutes(form.end);
     const body = { title: form.title, day: form.day, start, end, weekly: form.weekly, until: form.weekly && form.until ? form.until : null };
     const problem = slotProblem(body);
-    if (problem) return setFormError(problem);
+    if (problem) return setFormError(t(PROBLEMS[problem]));
     setBusy(true);
     setFormError('');
     try {
@@ -144,7 +178,7 @@ export default function Rehearsals() {
       setSel(form.day);
       load();
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : String(e));
+      setFormError(problemText(e));
     } finally {
       setBusy(false);
     }
@@ -158,7 +192,7 @@ export default function Rehearsals() {
       setDetail(null);
       load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
       setDetail(null);
     } finally {
       setBusy(false);
@@ -171,12 +205,11 @@ export default function Rehearsals() {
 
   return (
     <>
-      {/* the diary is in English, so the language menu gives its place to the title */}
-      <TopBar title={t('toolRehearsals')} back="/" right={<UserButton />} />
-      <main className="mx-auto flex w-full max-w-4xl flex-col gap-3 p-3 pb-24 sm:p-4" dir="ltr" lang="en">
+      <TopBar title={t('toolRehearsals')} back="/" />
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-3 p-3 pb-24 sm:p-4">
         <div>
           <button className="btn btn-sm" aria-expanded={rules} onClick={() => setRules(!rules)}>
-            <span aria-hidden>📋</span> Studio rules <span aria-hidden>{rules ? '▴' : '▾'}</span>
+            <span aria-hidden>📋</span> {t('calRules')} <span aria-hidden>{rules ? '▴' : '▾'}</span>
           </button>
           {rules && (
             <div className="card mt-2 flex flex-col gap-3 p-4 text-[0.95rem] leading-relaxed" dir="rtl" lang="he" data-rules>
@@ -198,28 +231,29 @@ export default function Rehearsals() {
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 flex-1 truncate text-2xl font-bold">{fmt(sel, { month: 'long', year: 'numeric' })}</h2>
           <button className="btn btn-primary min-h-11 px-4" onClick={() => openNew(sel, Math.max(FIRST_HOUR * 60, sel === todayDay ? Math.ceil(nowMin / 60) * 60 : 18 * 60))}>
-            + New
+            + {t('calNewShort')}
           </button>
         </div>
         <div className="flex items-center gap-2">
           <button className="btn btn-sm" onClick={() => setSel(todayDay)}>
-            Today
+            {t('calToday')}
           </button>
-          <button className="btn btn-sm px-3" aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setSel(addDays(sel, -step))}>
-            ‹
+          {/* back is towards where reading starts: the arrow points right in Hebrew */}
+          <button className="btn btn-sm px-3.5 text-xl" aria-label={t(view === 'week' ? 'calPrevWeek' : 'calPrevDay')} onClick={() => setSel(addDays(sel, -step))}>
+            {rtl ? '›' : '‹'}
           </button>
-          <button className="btn btn-sm px-3" aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setSel(addDays(sel, step))}>
-            ›
+          <button className="btn btn-sm px-3.5 text-xl" aria-label={t(view === 'week' ? 'calNextWeek' : 'calNextDay')} onClick={() => setSel(addDays(sel, step))}>
+            {rtl ? '‹' : '›'}
           </button>
           <span className="flex-1" />
-          <Segmented label="View" value={view} onChange={setView} options={[['day', 'Day'], ['week', 'Week']]} />
+          <Segmented label={t('calView')} value={view} onChange={setView} options={[['day', t('calDay')], ['week', t('calWeek')]]} />
         </div>
 
         {error && (
           <p className="card border-red-400/50 p-3 text-red-300" role="alert">
             {error}{' '}
             <button className="underline" onClick={load}>
-              Try again
+              {t('retry')}
             </button>
           </p>
         )}
@@ -232,7 +266,7 @@ export default function Rehearsals() {
               const picked = d === sel;
               return (
                 <button key={d} className="flex flex-col items-center gap-0.5" aria-pressed={picked} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} onClick={() => setSel(d)}>
-                  <span className={`text-xs font-semibold uppercase ${d === todayDay ? 'text-mine' : 'text-dim'}`}>{fmt(d, { weekday: 'short' })}</span>
+                  <span className={`text-xs font-semibold uppercase ${d === todayDay ? 'text-mine' : 'text-dim'}`}>{fmt(d, { weekday: rtl ? 'narrow' : 'short' })}</span>
                   <span className={`flex h-9 w-9 items-center justify-center rounded-full text-lg font-bold ${picked ? 'bg-mine text-[#1a1300]' : d === todayDay ? 'text-mine ring-1 ring-mine' : ''}`}>
                     {Number(d.slice(8))}
                   </span>
@@ -246,7 +280,7 @@ export default function Rehearsals() {
           <div className="relative grid" style={{ ...cols, height: HOURS * HOUR_PX + 12 }} data-grid data-loaded={loaded}>
             <div className="relative">
               {Array.from({ length: HOURS }, (_, h) => (
-                <span key={h} className="absolute right-1.5 text-xs text-dim" style={{ top: h * HOUR_PX + 4 }}>
+                <span key={h} className="absolute end-1.5 text-xs text-dim" dir="ltr" style={{ top: h * HOUR_PX + 4 }}>
                   {clock((FIRST_HOUR + h) * 60)}
                 </span>
               ))}
@@ -254,7 +288,7 @@ export default function Rehearsals() {
             {shown.map((day) => (
               <div
                 key={day}
-                className={`relative cursor-pointer border-l border-line ${day === sel && view === 'week' ? 'bg-mine/[0.04]' : ''}`}
+                className={`relative cursor-pointer border-s border-line ${day === sel && view === 'week' ? 'bg-mine/[0.04]' : ''}`}
                 style={{ backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)`, backgroundPositionY: 12 }}
                 data-day={day}
                 onClick={(e) => {
@@ -270,13 +304,14 @@ export default function Rehearsals() {
                   const height = Math.max(((r.end - from) / 60) * HOUR_PX - 2, 22);
                   // Seven columns on a phone are narrow: first name and start time only, cut without dots.
                   const compact = view === 'week';
-                  const name = r.user_name || 'Booked';
+                  const name = r.user_name || t('calBooked');
                   return (
                     <button
                       key={r.id}
-                      className={`absolute inset-x-0.5 overflow-hidden rounded-lg px-1 py-1 text-left text-xs leading-tight sm:inset-x-1 sm:px-2 ${
-                        r.mine ? 'bg-mine text-[#1a1300]' : 'border-l-4 border-other bg-[#1d3442] text-ink'
-                      }`}
+                      className={`absolute inset-x-0.5 overflow-hidden rounded-lg py-1 text-start leading-tight sm:inset-x-1 sm:px-2 sm:text-xs ${
+                        compact ? 'px-0.5 text-[0.68rem]' : 'px-2 text-xs'
+                      } ${r.mine ? 'bg-mine text-[#1a1300]' : 'border-s-[3px] border-other bg-[#1d3442] text-ink'}`}
+                      aria-label={`${name}, ${span(r)}${r.title ? `, ${r.title}` : ''}`}
                       style={{ top: 12 + ((from - FIRST_HOUR * 60) / 60) * HOUR_PX + 1, height }}
                       data-event={r.id}
                       onClick={(e) => {
@@ -285,18 +320,33 @@ export default function Rehearsals() {
                         setDetail({ r, day });
                       }}
                     >
-                      <b className={`block overflow-hidden whitespace-nowrap text-[0.8rem] ${compact ? 'sm:text-ellipsis' : 'text-ellipsis'}`} dir="auto">
-                        {compact ? name.split(' ')[0] : name}
-                      </b>
+                      {/* who booked: picture and name. In a narrow week column the picture sits above the first name. */}
+                      <span className={`flex gap-1 ${compact ? 'flex-col sm:flex-row sm:items-center' : 'items-center gap-1.5'}`}>
+                        {height >= (compact ? 56 : 30) && (
+                          <span className="flex items-center gap-1">
+                            <Avatar r={r} size={compact ? 18 : 20} />
+                            {compact && r.weekly && <span className="sm:hidden" aria-hidden>↻</span>}
+                          </span>
+                        )}
+                        <b className={`block min-w-0 overflow-hidden whitespace-nowrap ${compact ? 'sm:text-ellipsis' : 'text-ellipsis text-[0.8rem]'}`}>
+                          {compact ? name.split(' ')[0] : name}
+                        </b>
+                      </span>
                       {height >= 38 && (
                         <span className="block overflow-hidden whitespace-nowrap opacity-80">
-                          {r.weekly && <span aria-label="weekly">↻ </span>}
-                          {compact ? <><span className="sm:hidden">{clock(r.start)}</span><span className="hidden sm:inline">{span(r)}</span></> : span(r)}
+                          {compact ? (
+                            <>
+                              <span className="sm:hidden"><Time>{clock(r.start)}</Time></span>
+                              <span className="hidden sm:inline">{r.weekly && <span aria-hidden>↻ </span>}<Time>{span(r)}</Time></span>
+                            </>
+                          ) : (
+                            <>{r.weekly && <span aria-hidden>↻ </span>}<Time>{span(r)}</Time></>
+                          )}
                         </span>
                       )}
                       {height >= 56 && r.title && (
-                        <span className={`block overflow-hidden whitespace-nowrap opacity-80 ${compact ? 'sm:text-ellipsis' : 'text-ellipsis'}`} dir="auto">
-                          {r.title}
+                        <span className={`overflow-hidden whitespace-nowrap text-ellipsis opacity-80 ${compact ? 'hidden sm:block' : 'block'}`}>
+                          <bdi>{r.title}</bdi>
                         </span>
                       )}
                     </button>
@@ -306,33 +356,33 @@ export default function Rehearsals() {
             ))}
           </div>
         </div>
-        <p className="text-center text-sm text-dim">Tap a free hour to book the studio.</p>
+        <p className="text-center text-sm text-dim">{t('calHint')}</p>
       </main>
 
       {form && (
-        <Sheet onClose={() => !busy && setForm(null)} label={form.id ? 'Edit rehearsal' : 'New rehearsal'}>
-          <div dir="ltr" lang="en" className="flex flex-col gap-4">
-            <h2 className="text-2xl font-bold">{form.id ? 'Edit rehearsal' : 'New rehearsal'}</h2>
-            <Field label="Title (optional)">
-              <input className="field" dir="auto" maxLength={80} placeholder="Scene, group or partner" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        <Sheet onClose={() => !busy && setForm(null)} label={t(form.id ? 'calEditTitle' : 'calNew')}>
+          <div className="flex flex-col gap-4">
+            <h2 className="text-2xl font-bold">{t(form.id ? 'calEditTitle' : 'calNew')}</h2>
+            <Field label={t('calTitle')}>
+              <input className="field" dir="auto" maxLength={80} placeholder={t('calTitlePh')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             </Field>
-            <Field label={form.weekly ? 'First day' : 'Date'}>
+            <Field label={t(form.weekly ? 'calFirstDay' : 'calDate')}>
               <input className="field" type="date" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} />
             </Field>
             <div className="flex gap-3">
-              <Field label="Start">
+              <Field label={t('calStart')}>
                 <input className="field" type="time" step={900} value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
               </Field>
-              <Field label="End">
+              <Field label={t('calEnd')}>
                 <input className="field" type="time" step={900} value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
               </Field>
             </div>
             <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-semibold text-dim">Repeat</span>
-              <Segmented label="Repeat" value={form.weekly ? 'weekly' : 'none'} onChange={(v) => setForm({ ...form, weekly: v === 'weekly' })} options={[['none', 'Does not repeat'], ['weekly', 'Every week']]} />
+              <span className="text-sm font-semibold text-dim">{t('calRepeat')}</span>
+              <Segmented label={t('calRepeat')} value={form.weekly ? 'weekly' : 'none'} onChange={(v) => setForm({ ...form, weekly: v === 'weekly' })} options={[['none', t('calNoRepeat')], ['weekly', t('calWeekly')]]} />
             </div>
             {form.weekly && (
-              <Field label="Until (optional)">
+              <Field label={t('calUntil')}>
                 <input className="field" type="date" min={form.day} value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} />
               </Field>
             )}
@@ -341,13 +391,13 @@ export default function Rehearsals() {
                 {formError}
               </p>
             )}
-            <p className="text-sm text-dim">By booking you accept the studio rules.</p>
+            <p className="text-sm text-dim">{t('calAccept')}</p>
             <div className="flex gap-3">
               <button className="btn flex-1" disabled={busy} onClick={() => setForm(null)}>
-                Cancel
+                {t('calCancel')}
               </button>
               <button className="btn btn-primary flex-1" disabled={busy} onClick={save}>
-                {busy ? 'Saving…' : form.id ? 'Save' : 'Book'}
+                {busy ? t('saving') : form.id ? t('save') : t('calBook')}
               </button>
             </div>
           </div>
@@ -355,45 +405,55 @@ export default function Rehearsals() {
       )}
 
       {detail && (
-        <Sheet onClose={() => !busy && setDetail(null)} label="Rehearsal">
-          <div dir="ltr" lang="en" className="flex flex-col gap-4">
-            <div>
-              <h2 className="text-2xl font-bold" dir="auto">
-                {detail.r.user_name || 'Booked'}
-                {detail.r.mine && <span className="ms-2 rounded-full bg-mine/20 px-2 py-0.5 align-middle text-sm text-mine">You</span>}
-              </h2>
-              {detail.r.title && (
-                <p className="mt-1 text-lg" dir="auto">
-                  {detail.r.title}
+        <Sheet onClose={() => !busy && setDetail(null)} label={detail.r.user_name || t('calBooked')}>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <Avatar r={detail.r} size={56} />
+              <div className="min-w-0">
+                <h2 className="text-2xl font-bold leading-tight">
+                  {detail.r.user_name || t('calBooked')}
+                  {detail.r.mine && <span className="ms-2 rounded-full bg-mine/20 px-2 py-0.5 align-middle text-sm text-mine">{t('calYou')}</span>}
+                </h2>
+                {detail.r.title && (
+                  <p className="mt-0.5 text-lg" dir="auto">
+                    {detail.r.title}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="text-dim">
+              <p>
+                {fmt(detail.day, { weekday: 'long', day: 'numeric', month: 'long' })} · <Time>{span(detail.r)}</Time>
+              </p>
+              {detail.r.weekly && (
+                <p>
+                  ↻ {t('calWeekly')}
+                  {detail.r.until ? ` ${t('calUntilDate')} ${fmt(detail.r.until, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
                 </p>
               )}
-              <p className="mt-2 text-dim">
-                {fmt(detail.day, { weekday: 'long', day: 'numeric', month: 'long' })} · {span(detail.r)}
-              </p>
-              {detail.r.weekly && <p className="text-dim">↻ Every week{detail.r.until ? ` until ${fmt(detail.r.until, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</p>}
             </div>
             {deleting ? (
               <div className="flex flex-col gap-2">
-                <p className="font-semibold">{detail.r.weekly ? 'Delete which rehearsals?' : 'Delete this rehearsal?'}</p>
+                <p className="font-semibold">{t(detail.r.weekly ? 'calDeleteWhich' : 'calDeleteOne')}</p>
                 {detail.r.weekly ? (
                   <>
                     <button className="btn btn-danger" disabled={busy} onClick={() => remove('one')}>
-                      Only this day
+                      {t('calOnlyThis')}
                     </button>
                     <button className="btn btn-danger" disabled={busy} onClick={() => remove('following')}>
-                      This and following
+                      {t('calFollowing')}
                     </button>
                     <button className="btn btn-danger" disabled={busy} onClick={() => remove('all')}>
-                      All of them
+                      {t('calAll')}
                     </button>
                   </>
                 ) : (
                   <button className="btn btn-danger" disabled={busy} onClick={() => remove('all')}>
-                    Delete
+                    {t('delete')}
                   </button>
                 )}
                 <button className="btn" disabled={busy} onClick={() => setDeleting(false)}>
-                  Cancel
+                  {t('calCancel')}
                 </button>
               </div>
             ) : (
@@ -401,15 +461,15 @@ export default function Rehearsals() {
                 {detail.r.can_edit && (
                   <>
                     <button className="btn flex-1" onClick={() => openEdit(detail.r)}>
-                      Edit
+                      {t('edit')}
                     </button>
                     <button className="btn btn-danger flex-1" onClick={() => setDeleting(true)}>
-                      Delete
+                      {t('delete')}
                     </button>
                   </>
                 )}
                 <button className="btn flex-1" onClick={() => setDetail(null)}>
-                  Close
+                  {t('calClose')}
                 </button>
               </div>
             )}
