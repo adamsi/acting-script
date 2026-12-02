@@ -75,6 +75,7 @@ create table if not exists app_settings (
 alter table lines add column if not exists audio_mime text;
 alter table lines add column if not exists audio_source text;
 alter table scripts add column if not exists recording_mode text not null default 'ai';
+alter table scripts add column if not exists play_mode text not null default 'tap';
 create index if not exists lines_script_idx on lines(script_id, idx);
 create index if not exists characters_script_idx on characters(script_id, idx);
 `;

@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
-import { api, clipStart, clipUrl, getAudio, spokenOf } from '@/lib/client';
-import { reduce, start, type Kind, type PlayerEvent, type PState } from '@/lib/player';
+import { api, clipStart, clipUrl, getAudio, playSilence, spokenOf } from '@/lib/client';
+import { gapSeconds, reduce, speechPace, start, type Kind, type PlayerEvent, type PState } from '@/lib/player';
 import { segments, wordsSpoken } from '@/lib/text';
 import { ActionTag } from './ui';
 import type { Line, Script } from '@/lib/types';
@@ -48,25 +48,37 @@ export default function Player({
   const { t } = useI18n();
   const lines = script.lines;
   const nameOf = useMemo(() => new Map(script.characters.map((c) => [c.id, c.name])), [script.characters]);
+  const mode = script.play_mode || 'tap';
+  const loop = mode !== 'tap';
   const kinds = useMemo<Kind[]>(
-    () => lines.map((l) => (l.character_id === script.my_character_id ? 'mine' : spokenOf(l) ? 'other' : 'silent')),
-    [lines, script.my_character_id]
+    () =>
+      lines.map((l) => {
+        const mine = l.character_id === script.my_character_id;
+        // A line with nothing to say is a short beat; only a tap rehearsal still waits for the actor on it.
+        if (!spokenOf(l) && !(mine && !loop)) return 'silent';
+        return mine ? 'mine' : 'other';
+      }),
+    [lines, script.my_character_id, loop]
   );
+  /** how fast this scene is spoken: sets the silence left for a line that is not played */
+  const pace = useMemo(() => speechPace(lines.filter((l) => l.has_audio).map((l) => ({ text: spokenOf(l), timings: l.timings }))), [lines]);
+  const gapOf = (l: Line) => gapSeconds(spokenOf(l), l.has_audio ? l.timings : null, pace);
 
-  const [st, setSt] = useState<PState>(() => start(kinds, from));
+  const [st, setSt] = useState<PState>(() => start(kinds, from, mode));
   const [paused, setPaused] = useState(false);
   const [spoken, setSpoken] = useState(0);
   const [revealed, setRevealed] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** the line whose recording could not be played */
+  const [failedIdx, setFailedIdx] = useState(-1);
   const activeWord = useRef<HTMLSpanElement>(null);
   const stage = useRef<HTMLDivElement>(null);
 
   const dispatch = useCallback(
     (ev: PlayerEvent) => {
       setPaused(false);
-      setSt((s) => reduce(kinds, s, ev));
+      setSt((s) => reduce(kinds, s, ev, mode));
     },
-    [kinds]
+    [kinds, mode]
   );
 
   // Drive audio / silent beats from the state machine.
@@ -74,14 +86,15 @@ export default function Player({
     const a = getAudio();
     setSpoken(0);
     setRevealed(false);
-    if (st.phase !== 'waiting') setFailed(false);
     stage.current?.scrollTo({ top: 0 });
 
-    if (st.phase === 'pausing') {
-      const timer = setTimeout(() => dispatch('ended'), 1200);
-      return () => clearTimeout(timer);
+    if (st.phase === 'pausing' || st.phase === 'restarting') {
+      // A beat for a stage direction or before the loop starts over; in a loop, the length of a line that is not played.
+      const seconds = st.phase === 'restarting' ? 2 : kinds[st.idx] === 'silent' ? 1.2 : gapOf(lines[st.idx]);
+      return playSilence(seconds, () => dispatch('ended'));
     }
     if (st.phase !== 'speaking') return;
+    setFailedIdx(-1);
 
     const line = lines[st.idx];
     const count = segments(line.text).count;
@@ -89,7 +102,7 @@ export default function Player({
     let raf = 0;
     const fail = () => {
       if (cancelled) return;
-      setFailed(true);
+      setFailedIdx(st.idx);
       dispatch('fail');
     };
     const onEnded = () => !cancelled && dispatch('ended');
@@ -127,7 +140,7 @@ export default function Player({
 
   // Pause / resume the current clip.
   useEffect(() => {
-    if (st.phase !== 'speaking') return;
+    if (st.phase === 'waiting' || st.phase === 'done') return;
     const a = getAudio();
     if (paused) a.pause();
     else if (a.paused && a.currentTime > 0 && !a.ended) a.play().catch(() => {});
@@ -137,16 +150,16 @@ export default function Player({
   useEffect(() => {
     let n = 0;
     for (let i = st.idx + 1; i < lines.length && n < 2; i++) {
-      if (kinds[i] === 'other' && lines[i].has_audio) {
+      if ((kinds[i] === 'other' || (kinds[i] === 'mine' && mode === 'loop_both')) && lines[i].has_audio) {
         clipUrl(lines[i]).catch(() => {});
         n++;
       }
     }
     api(`/scripts/${script.id}`, {
       method: 'PATCH',
-      body: JSON.stringify({ last_line_idx: st.phase === 'done' ? 0 : st.idx }),
+      body: JSON.stringify({ last_line_idx: st.idx >= lines.length ? 0 : st.idx }),
     }).catch(() => {});
-  }, [st.idx, st.phase, kinds, lines, script.id]);
+  }, [st.idx, kinds, lines, script.id, mode]);
 
   // Keep the screen awake while rehearsing.
   useEffect(() => {
@@ -188,9 +201,13 @@ export default function Player({
   }, [spoken]);
 
   const done = st.phase === 'done';
+  const restarting = st.phase === 'restarting';
   const line: Line | undefined = lines[st.idx];
-  const mine = !done && kinds[st.idx] === 'mine';
-  const hidden = mine && memorize && !revealed;
+  const mine = !!line && kinds[st.idx] === 'mine';
+  /** my line, and I am the one saying it (not the app) */
+  const myTurn = mine && st.phase !== 'speaking';
+  const failed = failedIdx === st.idx && st.phase !== 'speaking';
+  const hidden = myTurn && memorize && !revealed;
   const upcoming = done ? [] : lines.slice(st.idx + 1, st.idx + 4);
   const stop = (fn: () => void) => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -201,14 +218,18 @@ export default function Player({
     ? ''
     : paused
       ? t('paused')
-      : mine
-        ? `${t('tapWhenDone')} (${t('tapWhenDoneKb')})`
-        : failed
-          ? t('noRecording')
-          : t('tapToSkip');
+      : restarting
+        ? t('loopRestart')
+        : myTurn
+          ? loop
+            ? t('sayYourLine')
+            : `${t('tapWhenDone')} (${t('tapWhenDoneKb')})`
+          : failed
+            ? t(loop ? 'noRecordingLoop' : 'noRecording')
+            : t('tapToSkip');
 
   return (
-    <div className="fixed inset-0 z-40 flex select-none flex-col bg-bg" onClick={tap} data-phase={st.phase} data-idx={st.idx}>
+    <div className="fixed inset-0 z-40 flex select-none flex-col bg-bg" onClick={tap} data-phase={st.phase} data-idx={st.idx} data-mode={mode}>
       <div className="h-1.5 bg-card2">
         <div className="h-full bg-mine transition-all" style={{ width: `${(Math.min(st.idx, lines.length) / lines.length) * 100}%` }} />
       </div>
@@ -216,19 +237,24 @@ export default function Player({
       {done ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6">
           <p className="text-4xl font-bold">{t('theEnd')}</p>
-          <button className="btn btn-primary w-full max-w-xs text-xl" onClick={stop(() => setSt((s) => ({ ...start(kinds, 0), nonce: s.nonce + 1 })))}>
+          <button className="btn btn-primary w-full max-w-xs text-xl" onClick={stop(() => setSt((s) => ({ ...start(kinds, 0, mode), nonce: s.nonce + 1 })))}>
             ↻ {t('again')}
           </button>
           <button className="btn w-full max-w-xs text-xl" onClick={stop(onExit)}>
             {t('exit')}
           </button>
         </div>
+      ) : restarting ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+          <span className="text-6xl" aria-hidden>↻</span>
+          <p className="text-3xl font-bold">{t('theEnd')}</p>
+        </div>
       ) : (
         <div ref={stage} className="flex-1 overflow-y-auto px-5 pb-6 pt-4">
           <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-4">
             <div className="flex items-center gap-3">
               <span className={`rounded-full px-4 py-1 text-xl font-bold ${mine ? 'bg-mine text-black' : 'bg-card2 text-other'}`}>
-                {mine ? `${t('yourTurn')} · ${nameOf.get(line!.character_id)}` : nameOf.get(line!.character_id)}
+                {myTurn ? `${t('yourTurn')} · ${nameOf.get(line!.character_id)}` : nameOf.get(line!.character_id)}
               </span>
               <span className="text-dim" dir="ltr">
                 {st.idx + 1}/{lines.length}
@@ -246,7 +272,7 @@ export default function Player({
                     👁 {t('show')}
                   </button>
                 </>
-              ) : mine || st.phase === 'waiting' ? (
+              ) : myTurn || st.phase === 'waiting' ? (
                 <>
                   <LineText text={line!.text} spoken={0} plain />
                   {mine && <ActionTag action={line!.action} />}
@@ -255,6 +281,16 @@ export default function Player({
                 <LineText text={line!.text} spoken={spoken} activeRef={activeWord} />
               )}
             </p>
+            {myTurn && st.phase === 'pausing' && (
+              // The time left to say my line before the scene goes on.
+              <div className="h-2 overflow-hidden rounded-full bg-card2" dir="ltr" aria-hidden>
+                <div
+                  key={st.nonce}
+                  className="gap-bar h-full rounded-full bg-mine"
+                  style={{ animationDuration: `${gapOf(line!)}s`, animationPlayState: paused ? 'paused' : 'running' }}
+                />
+              </div>
+            )}
             {upcoming.length > 0 && (
               <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
                 <p className="text-sm text-dim">{t('upNext')}</p>
@@ -263,8 +299,8 @@ export default function Player({
                   return (
                     <p key={l.id} dir="auto" className="text-lg leading-snug text-dim">
                       <b className={m ? 'text-mine/80' : 'text-other/80'}>{nameOf.get(l.character_id)}: </b>
-                      {m && memorize ? '…' : l.text}
-                      {m && !memorize && <ActionTag action={l.action} />}
+                      {m && memorize && mode !== 'loop_both' ? '…' : l.text}
+                      {m && !(memorize && mode !== 'loop_both') && <ActionTag action={l.action} />}
                     </p>
                   );
                 })}
@@ -276,14 +312,14 @@ export default function Player({
 
       {!done && (
         <div className="border-t border-line bg-card px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
-          <p className={`pb-2 text-center text-lg ${mine && !paused ? 'font-semibold text-mine' : 'text-dim'}`}>{hint}</p>
+          <p className={`pb-2 text-center text-lg ${myTurn && !paused ? 'font-semibold text-mine' : 'text-dim'}`}>{hint}</p>
           <div className="mx-auto grid max-w-2xl grid-cols-4 gap-2">
             {(
               [
                 ['✕', t('exit'), onExit, false],
                 ['⏮', t('prevLine'), () => dispatch('back'), st.idx === 0],
                 ['↺', t('replayCue'), () => dispatch('cue'), false],
-                [paused ? '▶' : '⏸', paused ? t('resume') : t('pause'), () => setPaused((p) => !p), st.phase !== 'speaking'],
+                [paused ? '▶' : '⏸', paused ? t('resume') : t('pause'), () => setPaused((p) => !p), st.phase === 'waiting'],
               ] as [string, string, () => void, boolean][]
             ).map(([icon, label, fn, disabled], i) => (
               <button key={i} className="btn min-h-16 flex-col gap-0 px-1 text-base" onClick={stop(fn)} disabled={disabled}>

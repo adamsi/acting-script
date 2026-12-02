@@ -1,6 +1,13 @@
 export type Gender = 'male' | 'female' | 'unknown';
 /** How the other characters' lines are recorded: AI voices (Inworld) or the user's own voice. */
 export type RecordingMode = 'ai' | 'own';
+/**
+ * How the scene is rehearsed. tap: the app waits for a tap after each of the actor's lines.
+ * loop_both: every line is played, the actor's too, again and again (hands free).
+ * loop_other: only the other characters are played; the actor's lines are a silence of their length.
+ */
+export type PlayMode = 'tap' | 'loop_both' | 'loop_other';
+export const PLAY_MODES: PlayMode[] = ['tap', 'loop_both', 'loop_other'];
 
 export interface Character {
   id: string;
@@ -34,6 +41,7 @@ export interface Script {
   language: 'he' | 'en';
   my_character_id: string | null;
   recording_mode: RecordingMode;
+  play_mode: PlayMode;
   last_line_idx: number;
   original_name: string | null;
   characters: Character[];
@@ -74,6 +82,7 @@ export interface Draft {
   lines: DraftLine[];
   my: string; // DraftCharacter.key
   recording_mode?: RecordingMode;
+  play_mode?: PlayMode;
 }
 
 export interface Voice {

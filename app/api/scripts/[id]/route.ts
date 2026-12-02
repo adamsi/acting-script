@@ -2,6 +2,7 @@ import { json, route } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getScriptLimits } from '@/lib/plan';
 import { getScript, saveScript } from '@/lib/store';
+import { PLAY_MODES } from '@/lib/types';
 
 type P = { id: string };
 
@@ -16,7 +17,7 @@ export const PUT = route<P>(async (req, { id }, userId) => {
   return json(await getScript(userId, id));
 });
 
-/** Small updates: rehearsal position, who I am, how lines are recorded. */
+/** Small updates: rehearsal position, who I am, how lines are recorded, how the scene is rehearsed. */
 export const PATCH = route<P>(async (req, { id }, userId) => {
   const body = await req.json();
   const sql = await db();
@@ -29,6 +30,8 @@ export const PATCH = route<P>(async (req, { id }, userId) => {
                 where id = ${body.my_character_id} and script_id = ${id})`;
   if (body.recording_mode === 'ai' || body.recording_mode === 'own')
     await sql`update scripts set recording_mode = ${body.recording_mode} where id = ${id} and user_id = ${userId}`;
+  if (PLAY_MODES.includes(body.play_mode))
+    await sql`update scripts set play_mode = ${body.play_mode} where id = ${id} and user_id = ${userId}`;
   return json({ ok: true });
 });
 
