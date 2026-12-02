@@ -222,13 +222,11 @@ export default function Rehearsals() {
   return (
     <>
       <TopBar title={t('toolRehearsals')} back="/" />
-      <main className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-3 p-3 pb-28 sm:p-4">
-        <div className="flex items-center gap-2">
+      <main className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-3 p-3 pb-24 sm:p-4">
+        <div>
           <button className="btn btn-sm" aria-expanded={rules} onClick={() => setRules(!rules)}>
             <span aria-hidden>📋</span> {t('calRules')} <span aria-hidden>{rules ? '▴' : '▾'}</span>
           </button>
-          <span className="flex-1" />
-          <Segmented label={t('calView')} value={view} onChange={setView} options={[['day', t('calDay')], ['week', t('calWeek')]]} />
         </div>
         {rules && (
           <div className="card flex flex-col gap-3 p-4 text-[0.95rem] leading-relaxed" dir="rtl" lang="he" data-rules>
@@ -248,6 +246,11 @@ export default function Rehearsals() {
 
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 flex-1 truncate text-2xl font-bold">{fmt(sel, { month: 'long', year: 'numeric' })}</h2>
+          <button className="btn btn-primary min-h-11 px-4" data-new onClick={() => openNew(sel, sel === todayDay ? Math.ceil(nowMin / 60) * 60 : 18 * 60)}>
+            + {t('calNewShort')}
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
           <button className="btn btn-sm" onClick={() => setSel(todayDay)}>
             {t('calToday')}
           </button>
@@ -258,6 +261,8 @@ export default function Rehearsals() {
           <button className="btn btn-sm px-2.5" data-nav="next" aria-label={t(view === 'week' ? 'calNextWeek' : 'calNextDay')} onClick={() => setSel(addDays(sel, step))}>
             <Chevron to={rtl ? 'left' : 'right'} />
           </button>
+          <span className="flex-1" />
+          <Segmented label={t('calView')} value={view} onChange={setView} options={[['day', t('calDay')], ['week', t('calWeek')]]} />
         </div>
 
         {error && (
@@ -369,21 +374,6 @@ export default function Rehearsals() {
         </div>
         <p className="text-center text-sm text-dim">{t('calHint')}</p>
       </main>
-
-      {/* a round button in the corner, so it hides as little of the day as possible */}
-      <button
-        className="btn btn-primary fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] end-4 z-20 h-14 min-h-0 w-14 rounded-full p-0 shadow-[0_6px_20px_rgb(0_0_0/0.55)]"
-        aria-label={t('calNew')}
-        title={t('calNew')}
-        data-new
-        // .btn sets its own corners and padding, which win over utility classes; the dark edge keeps it apart from a rehearsal under it
-        style={{ borderRadius: 9999, padding: 0, border: '3px solid var(--color-bg)' }}
-        onClick={() => openNew(sel, sel === todayDay ? Math.ceil(nowMin / 60) * 60 : 18 * 60)}
-      >
-        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden>
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </button>
 
       {form && (
         <Sheet onClose={() => !busy && setForm(null)} label={t(form.id ? 'calEditTitle' : 'calNew')}>
