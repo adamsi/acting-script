@@ -1,0 +1,40 @@
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+import { buildCertificate, issuedText, namesFromDocx, namesFromText, namesFromXlsx, startText, uniqueFileNames } from '../lib/certificate';
+import { CERTIFICATE_TEMPLATE_DOCX } from '../lib/certificate-template';
+
+const template = Buffer.from(CERTIFICATE_TEMPLATE_DOCX, 'base64');
+const textOf = async (docx: Uint8Array) =>
+  ((await (await JSZip.loadAsync(docx)).file('word/document.xml')!.async('string')).match(/<w:t(?: [^>]*)?>[^<]*<\/w:t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, '')).join('');
+
+describe('certificates', () => {
+  it('writes the dates in the words the certificate uses', () => {
+    expect(issuedText('2026-12-04')).toBe('4 December 2026');
+    expect(startText('2026-01')).toEqual({ month: 'ינואר', year: '2026' });
+  });
+
+  it('fills every place in the template', async () => {
+    const text = await textOf(await buildCertificate(template, { name: 'דנה לוי & co', issued: '2026-12-04', start: '2026-03' }));
+    expect(text).toContain('4 December 2026');
+    expect(text).toContain('ש דנה לוי &amp; co'); // escaped in the XML
+    expect(text).toContain('שהתחילה ב מרץ בשנת 2026');
+    expect(text).not.toMatch(/full name|Year {3}month|\bstart\b|\byear\b/);
+  });
+
+  it('reads names from a pasted list, a CSV, a Word file and an Excel file', async () => {
+    expect(namesFromText('שם מלא\n1. דנה לוי\n\n2) יוסי כהן\r\n"Dana Levi",050-1234567\n')).toEqual(['דנה לוי', 'יוסי כהן', 'Dana Levi']);
+
+    const word = new JSZip();
+    word.file('word/document.xml', '<w:document><w:body><w:p><w:r><w:t>דנה</w:t></w:r><w:r><w:t xml:space="preserve"> לוי</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>יוסי כהן</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>050</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>');
+    expect(await namesFromDocx(await word.generateAsync({ type: 'uint8array' }))).toEqual(['יוסי כהן', 'דנה לוי']);
+
+    const xl = new JSZip();
+    xl.file('xl/sharedStrings.xml', '<sst><si><t>שם</t></si><si><t>דנה לוי</t></si><si><r><t>יוסי </t></r><r><t>כהן</t></r></si></sst>');
+    xl.file('xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2"><v>5</v></c></row><row r="3"><c r="A3" t="s"><v>2</v></c></row><row r="4"><c r="A4" t="inlineStr"><is><t>Dana Levi</t></is></c></row></sheetData></worksheet>');
+    expect(await namesFromXlsx(await xl.generateAsync({ type: 'uint8array' }))).toEqual(['דנה לוי', 'יוסי כהן', 'Dana Levi']);
+  });
+
+  it('names each file after its participant, once', () => {
+    expect(uniqueFileNames(['דנה לוי', 'a/b', 'דנה לוי'])).toEqual(['דנה לוי.docx', 'a b.docx', 'דנה לוי (2).docx']);
+  });
+});

@@ -128,6 +128,23 @@ export default function Home() {
             </svg>
           }
         />
+        {config?.admin && (
+          <ToolCard
+            href="/certificates"
+            title={t('toolCertificates')}
+            desc={t('toolCertificatesDesc')}
+            tint="bg-emerald-400/15 text-emerald-300"
+            icon={
+              <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+                {/* a certificate with a ribbon */}
+                <rect x="5" y="8" width="38" height="26" rx="2.5" />
+                <path d="M12 16h18M12 22h12" />
+                <circle cx="34" cy="31" r="5" />
+                <path d="M31 35l-2 8 5-3 5 3-2-8" />
+              </svg>
+            }
+          />
+        )}
         </div>
         {config?.admin && (
           <Link href="/admin" className="btn mt-4 self-start">
