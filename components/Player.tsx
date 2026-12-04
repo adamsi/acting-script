@@ -253,7 +253,7 @@ export default function Player({
         <div ref={stage} className="flex-1 overflow-y-auto px-5 pb-6 pt-4">
           <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-4">
             <div className="flex items-center gap-3">
-              <span className={`rounded-full px-4 py-1 text-xl font-bold ${mine ? 'bg-mine text-black' : 'bg-card2 text-other'}`}>
+              <span className={`rounded-full px-4 py-1 text-xl font-bold ${mine ? 'bg-mine text-[#1a1300]' : 'bg-card2 text-other'}`}>
                 {myTurn ? `${t('yourTurn')} · ${nameOf.get(line!.character_id)}` : nameOf.get(line!.character_id)}
               </span>
               <span className="text-dim" dir="ltr">

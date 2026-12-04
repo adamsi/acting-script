@@ -5,6 +5,7 @@ import { UserButton } from '@clerk/nextjs';
 import { useI18n } from '@/lib/i18n';
 import { actionLabel } from '@/lib/text';
 import { LangMenu } from './LangMenu';
+import { ThemeToggle } from './ThemeToggle';
 
 export function TopBar({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
   const { t, lang } = useI18n();
@@ -25,6 +26,7 @@ export function TopBar({ title, back, right }: { title: string; back?: string; r
           <span className={back ? 'hidden sm:contents' : 'contents'}>
             <LangMenu />
           </span>
+          <ThemeToggle />
           <UserButton />
         </>
       )}

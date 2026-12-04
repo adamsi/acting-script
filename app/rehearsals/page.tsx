@@ -33,7 +33,7 @@ function Avatar({ r, size }: { r: Pick<Rehearsal, 'user_name' | 'user_image'>; s
     // eslint-disable-next-line @next/next/no-img-element
     <img src={r.user_image} alt="" style={box} className="shrink-0 rounded-full bg-card2 object-cover" referrerPolicy="no-referrer" />
   ) : (
-    <span style={box} className="flex shrink-0 items-center justify-center rounded-full bg-white/25 font-bold" aria-hidden>
+    <span style={box} className="flex shrink-0 items-center justify-center rounded-full bg-ink/15 font-bold" aria-hidden>
       {(r.user_name || '?').trim().charAt(0).toUpperCase()}
     </span>
   );
@@ -331,7 +331,7 @@ export default function Rehearsals() {
                       key={r.id}
                       className={`absolute inset-x-0.5 overflow-hidden rounded-lg py-1 text-start leading-tight sm:inset-x-1 sm:px-2 sm:text-xs ${
                         compact ? 'px-0.5 text-[0.68rem]' : 'px-2.5 text-[0.82rem]'
-                      } ${r.mine ? 'bg-mine text-[#1a1300]' : 'border-s-[3px] border-other bg-[#1d3442] text-ink'}`}
+                      } ${r.mine ? 'bg-mine text-[#1a1300]' : 'border-s-[3px] border-other bg-other-tint text-ink'}`}
                       aria-label={`${name}, ${span(r)}${r.title ? `, ${r.title}` : ''}`}
                       style={{ top: 12 + ((from - FIRST_HOUR * 60) / 60) * HOUR_PX + 1, height }}
                       data-event={r.id}

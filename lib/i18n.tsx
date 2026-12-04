@@ -54,6 +54,8 @@ const dict = {
   errArcName: ['כתבו את שם הדמות.', 'Write the name of the character.'],
   toolRehearsals: ['יומן חזרות', 'Rehearsal diary'],
   toolRehearsalsDesc: ['קובעים חזרה בסטודיו ורואים מתי הוא תפוס', 'Book the studio for a rehearsal and see when it is taken'],
+  themeDark: ['רקע שחור', 'Black background'],
+  themeLight: ['רקע לבן', 'White background'],
   calRules: ['תקנון הסטודיו', 'Studio rules'],
   calNew: ['חזרה חדשה', 'New rehearsal'],
   calNewShort: ['חדש', 'New'],

@@ -1,16 +1,44 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* The white background is the default; [data-theme="dark"] (on <html>, or any part of a page) gives the black one. */
 @theme {
+  --color-bg: #ffffff;
+  --color-card: #f4f5f7;
+  --color-card2: #e8eaef;
+  --color-line: #d3d7df;
+  --color-ink: #14161b;
+  --color-dim: #5a6070;
+  --color-mine: #fbbf24;
+  --color-other: #0369a1;
+  --color-other-tint: #e0f2fe;
+  --font-sans: var(--font-arimo), Arimo, Arial, system-ui, sans-serif;
+}
+
+[data-theme="dark"] {
   --color-bg: #0e1014;
   --color-card: #191c23;
   --color-card2: #232732;
   --color-line: #2f3442;
   --color-ink: #f4f5f7;
   --color-dim: #9aa1b2;
-  --color-mine: #fbbf24;
   --color-other: #7dd3fc;
-  --font-sans: var(--font-heebo), system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --color-other-tint: #1d3442;
+  color-scheme: dark;
 }
+
+/* Pale accent colours are made for the black background; on white the darker shades are used instead. */
+:root:not([data-theme="dark"]) {
+  color-scheme: light;
+  --color-red-300: #b91c1c;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #047857;
+  --color-orange-300: #c2410c;
+  --color-rose-300: #be123c;
+  --color-violet-300: #6d28d9;
+}
+/* yellow text cannot be read on white: a deep amber there (yellow buttons and bars stay yellow) */
+:root:not([data-theme="dark"]) :is(.text-mine, .text-mine\/80) { color: #b45309; }
 
 html, body { height: 100%; }
 body {
@@ -59,10 +87,10 @@ textarea, input, select { font: inherit; }
 @keyframes gap-fill { from { width: 0; } to { width: 100%; } }
 .gap-bar { animation: gap-fill linear forwards; }
 @media (prefers-reduced-motion: reduce) { .sheet, .bar-live { animation: none; } }
-/* the browser's own date and time pickers, in the app's dark colours */
+/* the browser's own date and time pickers follow the page's colours (color-scheme above) */
 /* On iPhones a date field has a width of its own and spills out of a narrow form unless it is told to shrink. */
 input[type="date"], input[type="time"] {
-  color-scheme: dark; -webkit-appearance: none; appearance: none;
+  -webkit-appearance: none; appearance: none;
   display: block; box-sizing: border-box; min-width: 0; max-width: 100%;
 }
 input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: start; min-height: 1.5em; }
