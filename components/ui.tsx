@@ -7,7 +7,8 @@ import { actionLabel } from '@/lib/text';
 import { LangMenu } from './LangMenu';
 import { ThemeToggle } from './ThemeToggle';
 
-export function TopBar({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
+/** The bar at the top of a page. With `logo`, the studio's logo stands in for the title (the title is its alt text). */
+export function TopBar({ title, back, right, logo }: { title: string; back?: string; right?: ReactNode; logo?: boolean }) {
   const { t, lang } = useI18n();
   return (
     <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
@@ -19,7 +20,14 @@ export function TopBar({ title, back, right }: { title: string; back?: string; r
           </svg>
         </Link>
       )}
-      <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">{title}</h1>
+      {logo ? (
+        <h1 className="min-w-0 flex-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-wide.jpg" alt={title} width={360} height={235} className="h-12 w-auto rounded-lg" data-logo />
+        </h1>
+      ) : (
+        <h1 className="text-heading min-w-0 flex-1 truncate text-2xl font-bold">{title}</h1>
+      )}
       {right ?? (
         <>
           {/* On a phone an inner page keeps the room for its title; the language is chosen on the main menu. */}

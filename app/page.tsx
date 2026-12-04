@@ -9,7 +9,7 @@ function ToolCard({ href, title, desc, tint, icon }: { href: string; title: stri
   return (
     <Link href={href} className="card group flex min-h-44 flex-col gap-3 p-4 transition-colors hover:border-ink/30 active:bg-card2 sm:p-5">
       <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${tint}`}>{icon}</span>
-      <span className="block text-xl font-bold leading-tight">{title}</span>
+      <span className="text-heading block text-xl font-bold leading-tight">{title}</span>
       <span className="block text-[0.95rem] leading-snug text-dim">{desc}</span>
     </Link>
   );
@@ -22,7 +22,7 @@ export default function Home() {
   const config = useConfig();
   return (
     <>
-      <TopBar title={t('appName')} />
+      <TopBar title={t('appName')} logo />
       <Page>
         <p className="pt-2 text-xl text-dim">{t('chooseTool')}</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">

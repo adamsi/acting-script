@@ -31,7 +31,7 @@ export default function Step({ params }: { params: Promise<{ n: string }> }) {
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-mine/15 text-2xl font-bold tabular-nums text-mine" aria-hidden>
               {n}
             </span>
-            <h1 className="min-w-0 flex-1 text-3xl font-bold leading-snug">{step.title[i]}</h1>
+            <h1 className="text-heading min-w-0 flex-1 text-3xl font-bold leading-snug">{step.title[i]}</h1>
           </div>
           {lang !== 'he' && <p className="mt-4 text-lg leading-relaxed text-ink/85">{step.text[1]}</p>}
           <div className="mt-4 flex flex-col gap-3" dir="rtl" lang="he">

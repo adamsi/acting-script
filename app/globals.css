@@ -37,6 +37,9 @@
   --color-rose-300: #be123c;
   --color-violet-300: #6d28d9;
 }
+/* Main headings (tool names, step names) are the logo's pink on white; on black they keep the text colour. */
+.text-heading { color: #e01655; }
+[data-theme="dark"] .text-heading { color: var(--color-ink); }
 /* yellow text cannot be read on white: a deep amber there (yellow buttons and bars stay yellow) */
 :root:not([data-theme="dark"]) :is(.text-mine, .text-mine\/80) { color: #b45309; }
 

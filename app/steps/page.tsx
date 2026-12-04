@@ -20,7 +20,7 @@ export default function Steps() {
                   {n + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-2xl font-bold leading-snug">{s.title[i]}</span>
+                  <span className="text-heading block text-2xl font-bold leading-snug">{s.title[i]}</span>
                   <span className="mt-2 block text-lg leading-relaxed text-ink/85">{s.text[i]}</span>
                   <span className="mt-3 block font-semibold text-other">
                     {t('stepsMore')} <Chevron />
