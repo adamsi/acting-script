@@ -18,7 +18,7 @@ export default function Certificates() {
   const [startMonth, setStartMonth] = useState(() => String(new Date().getMonth() + 1).padStart(2, '0'));
   const [startYear, setStartYear] = useState(() => String(new Date().getFullYear()));
   const [list, setList] = useState('');
-  const [background, setBackground] = useState<'dark' | 'white'>('dark');
+  const [language, setLanguage] = useState<'he' | 'en'>('he');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
@@ -45,7 +45,7 @@ export default function Certificates() {
     const start = `${startYear}-${startMonth}`;
     const files = uniqueFileNames(names);
     const out = [];
-    for (let i = 0; i < names.length; i++) out.push({ file: files[i], data: await buildCertificate(template, { name: names[i], issued, start, background }) });
+    for (let i = 0; i < names.length; i++) out.push({ file: files[i], data: await buildCertificate(template, { name: names[i], issued, start, background: 'white', language }) });
     return out;
   }
 
@@ -77,7 +77,7 @@ export default function Certificates() {
         const url = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }));
         const a = document.createElement('a');
         a.href = url;
-        a.download = `תעודות סיום ${startYear}-${startMonth}.zip`;
+        a.download = `${language === 'en' ? 'Certificates' : 'תעודות סיום'} ${startYear}-${startMonth}.zip`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
       }
@@ -122,21 +122,21 @@ export default function Certificates() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="font-semibold">{t('certBackground')}</span>
-          <div className="flex rounded-xl border border-line p-1" role="group" aria-label={t('certBackground')}>
-            {(['dark', 'white'] as const).map((b) => (
+          <span className="font-semibold">{t('certLanguage')}</span>
+          <div className="flex rounded-xl border border-line p-1" role="group" aria-label={t('certLanguage')}>
+            {(['he', 'en'] as const).map((l) => (
               <button
-                key={b}
+                key={l}
                 type="button"
-                aria-pressed={background === b}
-                className={`flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3 font-semibold ${background === b ? 'bg-mine text-[#1a1300]' : 'text-dim'}`}
-                onClick={() => setBackground(b)}
+                aria-pressed={language === l}
+                className={`min-h-10 flex-1 rounded-lg px-3 font-semibold ${language === l ? 'bg-mine text-[#1a1300]' : 'text-dim'}`}
+                onClick={() => setLanguage(l)}
               >
-                <span className={`h-4 w-6 rounded border border-line ${b === 'dark' ? 'bg-[#404040]' : 'bg-white'}`} aria-hidden />
-                {t(b === 'dark' ? 'certDark' : 'certWhite')}
+                {l === 'he' ? 'עברית' : 'English'}
               </button>
             ))}
           </div>
+          {language === 'en' && <p className="text-sm text-dim">{t('certEnglishHint')}</p>}
         </div>
 
         <div className="flex flex-col gap-1.5">

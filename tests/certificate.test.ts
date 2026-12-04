@@ -29,6 +29,20 @@ describe('certificates', () => {
     expect(doc).toContain('דנה לוי');
   });
 
+  it('makes the English version, left to right', async () => {
+    const zip = await JSZip.loadAsync(await buildCertificate(template, { name: 'Dana Levi', issued: '2026-12-04', start: '2026-03', background: 'white', language: 'en' }));
+    const doc = await zip.file('word/document.xml')!.async('string');
+    const text = await textOf(await zip.generateAsync({ type: 'uint8array' }));
+    expect(text).toContain('December 4, 2026');
+    expect(text).toContain('This is to certify that Dana Levi');
+    expect(text).toContain('which began in March 2026');
+    expect(text).toContain('Signature');
+    expect(text).not.toMatch(/[א-ת]/);
+    expect(doc).not.toMatch(/<w:bidi|<w:rtl/);
+    const footers = await Promise.all(Object.keys(zip.files).filter((f) => f.startsWith('word/footer')).map((f) => zip.file(f)!.async('string')));
+    expect(footers.join('')).toContain('Chubbuck Israel, 7 HaChashmal St., Tel Aviv.');
+  });
+
   it('reads names from a pasted list, a CSV, a Word file and an Excel file', async () => {
     expect(namesFromText('שם מלא\n1. דנה לוי\n\n2) יוסי כהן\r\n"Dana Levi",050-1234567\n')).toEqual(['דנה לוי', 'יוסי כהן', 'Dana Levi']);
 

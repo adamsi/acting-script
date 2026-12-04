@@ -8,6 +8,7 @@ import JSZip from 'jszip';
  * workshop opened) and "year" (the year it opened).
  */
 
+const ENGLISH_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const HEBREW_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 
 export interface CertificateInput {
@@ -18,6 +19,56 @@ export interface CertificateInput {
   start: string;
   /** the template's own dark grey page with white text (the default), or the same certificate on white with dark text */
   background?: 'dark' | 'white';
+  /** Hebrew (the template's own words, the default) or the same certificate in English */
+  language?: 'he' | 'en';
+}
+
+/** "2026-12-04" -> "December 4, 2026"; "2026-03" -> "March 2026" */
+const englishDay = (day: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) throw new Error('bad_issued');
+  return `${ENGLISH_MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}`;
+};
+const englishMonth = (month: string) => {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) throw new Error('bad_start');
+  return `${ENGLISH_MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+};
+
+/** The English certificate, line by line: each Hebrew line of the template (as it reads there) and what replaces it. */
+const ENGLISH: [string, (i: CertificateInput) => string][] = [
+  ['Year   month    day', (i) => englishDay(i.issued)],
+  ['הנני לאשר ש full name', (i) => `This is to certify that ${i.name.trim()}`],
+  ["סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב start בשנת year", (i) => `has completed a beginners' acting workshop in the Chubbuck Technique, which began in ${englishMonth(i.start)}`],
+  ["הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל", () => 'The workshop was held as part of the Chubbuck Israel workshops'],
+  ["בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק", () => 'led by Shahar Rozen, who was certified to teach the technique by Ivana Chubbuck'],
+  ['Chubbuck Studio – West Hollywood, LA Ivana', () => 'Ivana Chubbuck Studio – West Hollywood, LA'],
+  ['היקף הסדנה הוא 18 מפגשים קבוצתיים של 5 שעות אקדמאיות. סה"כ 90 שעות אקדמאיות.', () => 'The workshop consisted of 18 group sessions of 5 academic hours each, 90 academic hours in total.'],
+  ['חתימה', () => 'Signature'],
+  ["צ'בק ישראל. רחוב החשמל 7, תל אביב.", () => 'Chubbuck Israel, 7 HaChashmal St., Tel Aviv.'],
+];
+
+const paragraphText = (p: string) => unxml((p.match(/<w:t(?: [^>]*)?>[^<]*<\/w:t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, '')).join(''));
+
+/**
+ * Puts the English lines in place of the Hebrew ones (the first run of each paragraph takes the
+ * line and keeps its look; the other runs are emptied) and turns the page left to right.
+ */
+function toEnglish(part: string, input: CertificateInput, found: Set<string>): string {
+  return part
+    .replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => {
+      const text = paragraphText(p).trim();
+      const line = ENGLISH.find(([he]) => he === text);
+      if (!line) return p;
+      found.add(line[0]);
+      let first = true;
+      return p.replace(/<w:t(?: [^>]*)?>[^<]*<\/w:t>/g, () => {
+        const out = `<w:t xml:space="preserve">${first ? xml(line[1](input)) : ''}</w:t>`;
+        first = false;
+        return out;
+      });
+    })
+    .replace(/<w:bidi ?\/>|<w:rtl ?\/>|<w:rtlGutter ?\/>/g, '');
 }
 
 /** The same certificate on a white page: the grey page background becomes white and the white text near-black. */
@@ -56,6 +107,17 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
   const zip = await JSZip.loadAsync(template);
   const file = zip.file('word/document.xml');
   if (!file) throw new Error('The certificate template is not a Word document.');
+  if (input.language === 'en') {
+    const found = new Set<string>();
+    for (const name of Object.keys(zip.files).filter((f) => /^word\/(document|styles|header\d*|footer\d*)\.xml$/.test(f))) {
+      let part = toEnglish(await zip.file(name)!.async('string'), input, found);
+      if (name === 'word/document.xml' && input.background === 'white') part = onWhite(part);
+      zip.file(name, part);
+    }
+    const missing = ENGLISH.filter(([he]) => !found.has(he)).map(([he]) => he);
+    if (missing.length) throw new Error(`The certificate template has changed; these lines were not found: ${missing.join(' | ')}`);
+    return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  }
   const start = startText(input.start);
   let doc = await file.async('string');
   doc = fill(doc, 'Year   month    day', issuedText(input.issued));
