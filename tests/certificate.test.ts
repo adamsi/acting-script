@@ -9,14 +9,14 @@ const textOf = async (docx: Uint8Array) =>
 
 describe('certificates', () => {
   it('writes the dates in the words the certificate uses', () => {
-    expect(issuedText('2026-12-04')).toBe('4 December 2026');
+    expect(issuedText('2026-12-04')).toBe('4 בדצמבר 2026');
     expect(startText('2026-01')).toEqual({ month: 'ינואר', year: '2026' });
   });
 
   it('fills every place in the template', async () => {
     const text = await textOf(await buildCertificate(template, { name: 'דנה לוי & co', issued: '2026-12-04', start: '2026-03' }));
-    expect(text).toContain('4 December 2026');
-    expect(text).toContain('ש דנה לוי &amp; co'); // escaped in the XML
+    expect(text).toContain('4 בדצמבר 2026');
+    expect(text).toContain('הנני לאשר שדנה לוי &amp; co'); // no space after ש; & escaped in the XML
     expect(text).toContain('שהתחילה ב מרץ בשנת 2026');
     expect(text).not.toMatch(/full name|Year {3}month|\bstart\b|\byear\b/);
   });
@@ -26,7 +26,7 @@ describe('certificates', () => {
     const doc = await zip.file('word/document.xml')!.async('string');
     expect(doc).toContain('<w:background w:color="FFFFFF"');
     expect(doc).not.toContain('w:val="FFFFFF"');
-    expect(doc).toContain('ש דנה לוי'.slice(2));
+    expect(doc).toContain('דנה לוי');
   });
 
   it('reads names from a pasted list, a CSV, a Word file and an Excel file', async () => {

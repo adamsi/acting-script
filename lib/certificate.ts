@@ -3,12 +3,12 @@ import JSZip from 'jszip';
 /**
  * Course-completion certificates, filled in from the studio's Word template. Runs in the browser
  * (the admin page) and in Node (tests). The template marks the places to fill with English words:
- * "Year   month    day" (the date the certificate is given), "full name", "start" (the month the
+ * "Year   month    day" (the date the certificate is given, written in Hebrew), "full name" (right after
+ * "הנני לאשר ש", with no space), "start" (the month the
  * workshop opened) and "year" (the year it opened).
  */
 
 const HEBREW_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
-const ENGLISH_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export interface CertificateInput {
   name: string;
@@ -27,11 +27,11 @@ export function onWhite(doc: string): string {
     .replace(/w:color w:val="FFFFFF" w:themeColor="background1"/g, 'w:color w:val="262626" w:themeColor="text1" w:themeTint="D9"');
 }
 
-/** "2026-12-04" -> "4 December 2026" */
+/** "2026-12-04" -> "4 בדצמבר 2026" */
 export function issuedText(day: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!m) throw new Error('bad_issued');
-  return `${Number(m[3])} ${ENGLISH_MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) throw new Error('bad_issued');
+  return `${Number(m[3])} ב${HEBREW_MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
 /** "2026-01" -> { month: "ינואר", year: "2026" } */
@@ -58,8 +58,8 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
   if (!file) throw new Error('The certificate template is not a Word document.');
   const start = startText(input.start);
   let doc = await file.async('string');
-  // the line is right-to-left: a left-to-right mark keeps "4 December 2026" in its own order
-  doc = fill(doc, 'Year   month    day', `\u200E${issuedText(input.issued)}`);
+  doc = fill(doc, 'Year   month    day', issuedText(input.issued));
+  doc = fill(doc, 'ש ', 'ש'); // "הנני לאשר שדנה לוי": the name follows the ש with no space
   doc = fill(doc, 'full name', input.name.trim());
   doc = fill(doc, 'start', start.month);
   doc = fill(doc, 'year', start.year);
