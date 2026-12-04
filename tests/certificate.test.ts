@@ -21,6 +21,14 @@ describe('certificates', () => {
     expect(text).not.toMatch(/full name|Year {3}month|\bstart\b|\byear\b/);
   });
 
+  it('makes the white version: white page, dark text, same words', async () => {
+    const zip = await JSZip.loadAsync(await buildCertificate(template, { name: 'דנה לוי', issued: '2026-12-04', start: '2026-03', background: 'white' }));
+    const doc = await zip.file('word/document.xml')!.async('string');
+    expect(doc).toContain('<w:background w:color="FFFFFF"');
+    expect(doc).not.toContain('w:val="FFFFFF"');
+    expect(doc).toContain('ש דנה לוי'.slice(2));
+  });
+
   it('reads names from a pasted list, a CSV, a Word file and an Excel file', async () => {
     expect(namesFromText('שם מלא\n1. דנה לוי\n\n2) יוסי כהן\r\n"Dana Levi",050-1234567\n')).toEqual(['דנה לוי', 'יוסי כהן', 'Dana Levi']);
 

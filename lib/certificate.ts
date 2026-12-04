@@ -16,6 +16,15 @@ export interface CertificateInput {
   issued: string;
   /** the month the workshop opened, YYYY-MM */
   start: string;
+  /** the template's own dark grey page with white text (the default), or the same certificate on white with dark text */
+  background?: 'dark' | 'white';
+}
+
+/** The same certificate on a white page: the grey page background becomes white and the white text near-black. */
+export function onWhite(doc: string): string {
+  return doc
+    .replace(/<w:background [^>]*\/>/, '<w:background w:color="FFFFFF" w:themeColor="background1" />')
+    .replace(/w:color w:val="FFFFFF" w:themeColor="background1"/g, 'w:color w:val="262626" w:themeColor="text1" w:themeTint="D9"');
 }
 
 /** "2026-12-04" -> "4 December 2026" */
@@ -54,6 +63,7 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
   doc = fill(doc, 'full name', input.name.trim());
   doc = fill(doc, 'start', start.month);
   doc = fill(doc, 'year', start.year);
+  if (input.background === 'white') doc = onWhite(doc);
   zip.file('word/document.xml', doc);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

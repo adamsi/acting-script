@@ -18,6 +18,7 @@ export default function Certificates() {
   const [startMonth, setStartMonth] = useState(() => String(new Date().getMonth() + 1).padStart(2, '0'));
   const [startYear, setStartYear] = useState(() => String(new Date().getFullYear()));
   const [list, setList] = useState('');
+  const [background, setBackground] = useState<'dark' | 'white'>('dark');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
@@ -44,7 +45,7 @@ export default function Certificates() {
     const start = `${startYear}-${startMonth}`;
     const files = uniqueFileNames(names);
     const out = [];
-    for (let i = 0; i < names.length; i++) out.push({ file: files[i], data: await buildCertificate(template, { name: names[i], issued, start }) });
+    for (let i = 0; i < names.length; i++) out.push({ file: files[i], data: await buildCertificate(template, { name: names[i], issued, start, background }) });
     return out;
   }
 
@@ -117,6 +118,24 @@ export default function Certificates() {
               ))}
             </select>
             <input className="field w-28" inputMode="numeric" dir="ltr" maxLength={4} aria-label={t('certStartYear')} value={startYear} onChange={(e) => setStartYear(e.target.value.replace(/\D/g, ''))} />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="font-semibold">{t('certBackground')}</span>
+          <div className="flex rounded-xl border border-line p-1" role="group" aria-label={t('certBackground')}>
+            {(['dark', 'white'] as const).map((b) => (
+              <button
+                key={b}
+                type="button"
+                aria-pressed={background === b}
+                className={`flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3 font-semibold ${background === b ? 'bg-mine text-[#1a1300]' : 'text-dim'}`}
+                onClick={() => setBackground(b)}
+              >
+                <span className={`h-4 w-6 rounded border border-line ${b === 'dark' ? 'bg-[#404040]' : 'bg-white'}`} aria-hidden />
+                {t(b === 'dark' ? 'certDark' : 'certWhite')}
+              </button>
+            ))}
           </div>
         </div>
 
