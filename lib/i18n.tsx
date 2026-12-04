@@ -79,6 +79,8 @@ const dict = {
   calUntil: ['עד תאריך (לא חובה)', 'Until (optional)'],
   calUntilDate: ['עד', 'until'],
   calAccept: ['קביעת חזרה היא הסכמה לתקנון הסטודיו.', 'By booking you accept the studio rules.'],
+  calAcceptBox: ['קראתי ואני מאשר/ת את תנאי השימוש בסטודיו', 'I have read and accept the studio terms of use'],
+  calErrAccept: ['כדי לקבוע חזרה צריך לסמן שקראת ואישרת את תנאי השימוש בסטודיו.', 'To book, tick that you have read and accepted the studio terms of use.'],
   calCancel: ['ביטול', 'Cancel'],
   calClose: ['סגור', 'Close'],
   calBook: ['קבע חזרה', 'Book'],

@@ -23,6 +23,7 @@ const PROBLEMS: Record<string, Key> = {
   bad_until: 'calErrUntil',
   forbidden: 'calErrForbidden',
   not_found: 'calErrGone',
+  not_accepted: 'calErrAccept',
 };
 
 /** The picture of the person who booked; their initial when the account has none. */
@@ -47,6 +48,8 @@ interface Form {
   end: number;
   weekly: boolean;
   until: string;
+  /** a new booking needs the studio rules ticked as read and accepted */
+  accepted: boolean;
 }
 
 /** The hours offered for a rehearsal: every quarter of an hour of the studio's day (plus the booking's own, if it is another). */
@@ -138,6 +141,7 @@ export default function Rehearsals() {
   const [error, setError] = useState('');
   const [rules, setRules] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
+  const [formRules, setFormRules] = useState(false);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<{ r: Rehearsal; day: string } | null>(null);
@@ -172,20 +176,21 @@ export default function Rehearsals() {
   function openNew(day: string, start: number) {
     const from = Math.max(FIRST_HOUR * 60, Math.min(start, 1440 - 60));
     setFormError('');
-    setForm({ title: '', day, start: from, end: Math.min(from + 120, 1440), weekly: false, until: '' });
+    setForm({ title: '', day, start: from, end: Math.min(from + 120, 1440), weekly: false, until: '', accepted: false });
   }
 
   function openEdit(r: Rehearsal) {
     setDetail(null);
     setFormError('');
-    setForm({ id: r.id, title: r.title, day: r.day, start: r.start, end: r.end, weekly: r.weekly, until: r.until ?? '' });
+    setForm({ id: r.id, title: r.title, day: r.day, start: r.start, end: r.end, weekly: r.weekly, until: r.until ?? '', accepted: true });
   }
 
   async function save() {
     if (!form) return;
-    const body = { title: form.title, day: form.day, start: form.start, end: form.end, weekly: form.weekly, until: form.weekly && form.until ? form.until : null };
+    const body = { title: form.title, day: form.day, start: form.start, end: form.end, weekly: form.weekly, until: form.weekly && form.until ? form.until : null, accepted: form.accepted };
     const problem = slotProblem(body);
     if (problem) return setFormError(t(PROBLEMS[problem]));
+    if (!form.accepted) return setFormError(t('calErrAccept'));
     setBusy(true);
     setFormError('');
     try {
@@ -420,12 +425,39 @@ export default function Rehearsals() {
                 {formError}
               </p>
             )}
-            <p className="text-sm text-dim">{t('calAccept')}</p>
+            {form.id ? (
+              <p className="text-sm text-dim">{t('calAccept')}</p>
+            ) : (
+              <div className="flex flex-col gap-2 rounded-xl border border-line p-3" data-accept>
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-mine" checked={form.accepted} onChange={(e) => setForm({ ...form, accepted: e.target.checked })} />
+                  <span className="text-[0.95rem] font-semibold">{t('calAcceptBox')}</span>
+                </label>
+                <button type="button" className="self-start text-sm text-dim underline" aria-expanded={formRules} onClick={() => setFormRules(!formRules)}>
+                  {t('calRules')} {formRules ? '▴' : '▾'}
+                </button>
+                {formRules && (
+                  <div className="flex flex-col gap-2 text-sm leading-relaxed" dir="rtl" lang="he">
+                    {STUDIO_RULES.map((p, i) =>
+                      typeof p === 'string' ? (
+                        <p key={i}>{p}</p>
+                      ) : (
+                        <ol key={i} className="flex list-decimal flex-col gap-1 ps-6">
+                          {p.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ol>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="flex gap-3">
               <button className="btn flex-1" disabled={busy} onClick={() => setForm(null)}>
                 {t('calCancel')}
               </button>
-              <button className="btn btn-primary flex-1" disabled={busy} onClick={save}>
+              <button className="btn btn-primary flex-1" disabled={busy || !form.accepted} onClick={save}>
                 {busy ? t('saving') : form.id ? t('save') : t('calBook')}
               </button>
             </div>

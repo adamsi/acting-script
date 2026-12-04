@@ -81,6 +81,7 @@ const label = (day: string) => dateOf(day).toLocaleDateString('en-US', { weekday
  */
 export async function saveRehearsal(userId: string, id: string | null, body: Record<string, unknown>): Promise<string> {
   const s = clean(body);
+  if (!id && body.accepted !== true) throw new HttpError(400, 'not_accepted', 'Accept the studio terms of use to book.');
   const sql = await db();
   const userName = id ? '' : await nameOf(userId);
   return await sql.begin(async (tx) => {
