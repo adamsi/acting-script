@@ -100,6 +100,8 @@ const dict = {
   calErrTaken: ['הסטודיו כבר תפוס ב{day}, {time}{by}.', 'The studio is already booked on {day}, {time}{by}.'],
   calErrForbidden: ['רק מי שקבע את החזרה יכול לשנות או לבטל אותה.', 'Only the person who booked can change or cancel this rehearsal.'],
   calErrGone: ['החזרה הזו כבר לא קיימת.', 'This rehearsal no longer exists.'],
+  toolPadlet: ['הפדלט של צ׳בק', 'The Chubbuck padlet'],
+  toolPadletDesc: ['מאגר הידע ולינקים רלוונטיים על שיטת צ׳בק לפי השלבים של השיטה', 'Knowledge base and useful links on the Chubbuck technique, by the steps of the technique'],
   toolScenes: ['מאגר סצינות', 'Scene library'],
   toolScenesDesc: ['סצינות מוכנות לעבודה, והכנת סצינה בפורמט צ׳בק', 'Scenes ready to work on, and formatting a scene the Chubbuck way'],
   scenesDrive: ['המאגר נמצא ב-Google Drive', 'The library is on Google Drive'],

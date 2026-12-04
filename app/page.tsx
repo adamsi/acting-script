@@ -5,9 +5,9 @@ import { useConfig } from '@/lib/client';
 import { useI18n } from '@/lib/i18n';
 import { Page, TopBar } from '@/components/ui';
 
-function ToolCard({ href, title, desc, tint, icon }: { href: string; title: string; desc: string; tint: string; icon: ReactNode }) {
+function ToolCard({ href, title, desc, tint, icon, external }: { href: string; title: string; desc: string; tint: string; icon: ReactNode; external?: boolean }) {
   return (
-    <Link href={href} className="card group flex min-h-44 flex-col gap-3 p-4 transition-colors hover:border-ink/30 active:bg-card2 sm:p-5">
+    <Link href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="card group flex min-h-44 flex-col gap-3 p-4 transition-colors hover:border-ink/30 active:bg-card2 sm:p-5">
       <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${tint}`}>{icon}</span>
       <span className="text-heading block text-xl font-bold leading-tight">{title}</span>
       <span className="block text-[0.95rem] leading-snug text-dim">{desc}</span>
@@ -108,6 +108,23 @@ export default function Home() {
               {/* folder of scenes */}
               <path d="M6 14a3 3 0 0 1 3-3h9l4 5h17a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" />
               <path d="M16 27h16M16 33h10" />
+            </svg>
+          }
+        />
+        <ToolCard
+          href="https://padlet.com/shaharrozen/padlet-d4xy1dckcuzcjxk8"
+          external
+          title={t('toolPadlet')}
+          desc={t('toolPadletDesc')}
+          tint="bg-pink-400/15 text-pink-300"
+          icon={
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+              {/* a board with pinned notes */}
+              <rect x="6" y="8" width="36" height="32" rx="3" />
+              <rect x="11" y="14" width="11" height="10" rx="1.5" />
+              <rect x="26" y="14" width="11" height="7" rx="1.5" />
+              <rect x="26" y="25" width="11" height="10" rx="1.5" />
+              <rect x="11" y="28" width="11" height="7" rx="1.5" />
             </svg>
           }
         />
