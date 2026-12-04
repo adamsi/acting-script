@@ -14,6 +14,8 @@ const PAGE_W = 11906;
 const PAGE_H = 16838;
 const SIDE = 1300;
 const COLUMN_INDENT = 1900;
+/** Printed at the bottom of every page, 10pt. */
+const USAGE_NOTICE = 'לשימוש בשיעורי משחק בלבד. אסור להעלות הטקסט המתורגם או צילום שלו מהשיעור לרשת.';
 
 const run = (text: string, opts: { bold?: boolean; size?: number; underline?: boolean; color?: string } = {}) =>
   new TextRun({ text, font: FONT, rightToLeft: true, size: opts.size ?? 21, bold: opts.bold, color: opts.color, underline: opts.underline ? {} : undefined });
@@ -28,7 +30,7 @@ export function sceneHeading(kind: string, title: string): string {
 /**
  * A scene in the Chubbuck Israel layout (.docx): the logo at the top of every page, an underlined
  * heading, each speaker's name in bold above a justified speech in a narrow column, stage directions
- * (lines without a speaker) centred, and the contact line at the bottom of every page.
+ * (lines without a speaker) centred, and the contact line and usage notice at the bottom of every page.
  */
 export async function buildSceneDocx(input: SceneDocInput): Promise<Buffer> {
   const column = { left: COLUMN_INDENT, right: COLUMN_INDENT };
@@ -62,7 +64,7 @@ export async function buildSceneDocx(input: SceneDocInput): Promise<Buffer> {
               new Paragraph({
                 bidirectional: true,
                 alignment: AlignmentType.START,
-                children: [new ImageRun({ type: 'jpg', data: Buffer.from(CHUBBUCK_LOGO_JPEG, 'base64'), transformation: { width: 96, height: 63 } })],
+                children: [new ImageRun({ type: 'jpg', data: Buffer.from(CHUBBUCK_LOGO_JPEG, 'base64'), transformation: { width: 116, height: 80 } })],
               }),
             ],
           }),
@@ -74,6 +76,12 @@ export async function buildSceneDocx(input: SceneDocInput): Promise<Buffer> {
                 alignment: AlignmentType.CENTER,
                 border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'A6A6A6', space: 6 } },
                 children: [new TextRun({ text: 'Chubbuck Israel :פייסבוק | chubbuck.Israel@gmail.com', font: 'Arial', size: 18, color: PINK })],
+              }),
+              new Paragraph({
+                bidirectional: true,
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 60 },
+                children: [run(USAGE_NOTICE, { size: 20 })],
               }),
             ],
           }),
