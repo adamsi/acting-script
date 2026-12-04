@@ -30,7 +30,7 @@ export function sceneHeading(kind: string, title: string): string {
 /**
  * A scene in the Chubbuck Israel layout (.docx): the logo at the top of every page, an underlined
  * heading, each speaker's name in bold above a justified speech in a narrow column, stage directions
- * (lines without a speaker) centred, and the contact line and usage notice at the bottom of every page.
+ * (lines without a speaker) centred, and the usage notice and, under it, the contact line at the bottom of every page.
  */
 export async function buildSceneDocx(input: SceneDocInput): Promise<Buffer> {
   const column = { left: COLUMN_INDENT, right: COLUMN_INDENT };
@@ -73,15 +73,15 @@ export async function buildSceneDocx(input: SceneDocInput): Promise<Buffer> {
           default: new Footer({
             children: [
               new Paragraph({
-                alignment: AlignmentType.CENTER,
-                border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'A6A6A6', space: 6 } },
-                children: [new TextRun({ text: 'Chubbuck Israel :פייסבוק | chubbuck.Israel@gmail.com', font: 'Arial', size: 18, color: PINK })],
-              }),
-              new Paragraph({
                 bidirectional: true,
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 60 },
+                border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'A6A6A6', space: 6 } },
+                spacing: { after: 40 },
                 children: [run(USAGE_NOTICE, { size: 20 })],
+              }),
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [new TextRun({ text: 'Chubbuck Israel :פייסבוק | chubbuck.Israel@gmail.com', font: 'Arial', size: 18, color: PINK })],
               }),
             ],
           }),
