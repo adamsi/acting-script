@@ -15,7 +15,7 @@ describe('certificates', () => {
 
   it('fills every place in the template', async () => {
     const text = await textOf(await buildCertificate(template, { name: 'דנה לוי & co', issued: '2026-12-04', start: '2026-03' }));
-    expect(text).toContain('4 בדצמבר 2026');
+    expect(text.replace(/\u200F/g, '')).toContain('4 בדצמבר 2026');
     expect(text).toContain('הנני לאשר שדנה לוי &amp; co'); // no space after ש; & escaped in the XML
     expect(text).toContain('שהתחילה ב מרץ בשנת 2026');
     expect(text).not.toMatch(/full name|Year {3}month|\bstart\b|\byear\b/);
@@ -41,6 +41,15 @@ describe('certificates', () => {
     expect(doc).not.toMatch(/<w:bidi|<w:rtl/);
     const footers = await Promise.all(Object.keys(zip.files).filter((f) => f.startsWith('word/footer')).map((f) => zip.file(f)!.async('string')));
     expect(footers.join('')).toContain('Chubbuck Israel, 7 HaChashmal St., Tel Aviv.');
+  });
+
+  it('sets every text in Arimo', async () => {
+    for (const language of ['he', 'en'] as const) {
+      const zip = await JSZip.loadAsync(await buildCertificate(template, { name: 'Dana', issued: '2026-12-04', start: '2026-03', background: 'white', language }));
+      const styles = await zip.file('word/styles.xml')!.async('string');
+      expect(styles).toContain('<w:rFonts w:ascii="Arimo" w:eastAsia="Arimo" w:hAnsi="Arimo" w:cs="Arimo" />');
+      expect(styles).not.toMatch(/Theme="minor/);
+    }
   });
 
   it('reads names from a pasted list, a CSV, a Word file and an Excel file', async () => {

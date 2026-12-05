@@ -102,9 +102,17 @@ function fill(doc: string, placeholder: string, value: string): string {
   return doc.replace(pattern, `<w:t xml:space="preserve">${xml(value)}</w:t>`);
 }
 
+/** The certificate's font: Arimo for every script (the template's styles use the theme fonts, Calibri and Arial). */
+export const CERTIFICATE_FONT = 'Arimo';
+export function withFont(styles: string, font = CERTIFICATE_FONT): string {
+  return styles.replace(/<w:rFonts [^>]*\/>/g, `<w:rFonts w:ascii="${font}" w:eastAsia="${font}" w:hAnsi="${font}" w:cs="${font}" />`);
+}
+
 /** One participant's certificate (.docx) from the template. */
 export async function buildCertificate(template: ArrayBuffer | Uint8Array, input: CertificateInput): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(template);
+  const styles = zip.file('word/styles.xml');
+  if (styles) zip.file('word/styles.xml', withFont(await styles.async('string')));
   const file = zip.file('word/document.xml');
   if (!file) throw new Error('The certificate template is not a Word document.');
   if (input.language === 'en') {
@@ -120,7 +128,8 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
   }
   const start = startText(input.start);
   let doc = await file.async('string');
-  doc = fill(doc, 'Year   month    day', issuedText(input.issued));
+  // right-to-left marks keep the Hebrew date in reading order (4, the month, the year) inside the right-to-left line
+  doc = fill(doc, 'Year   month    day', `\u200F${issuedText(input.issued).replace(/ /g, '\u200F ')}\u200F`);
   doc = fill(doc, 'ש ', 'ש'); // "הנני לאשר שדנה לוי": the name follows the ש with no space
   doc = fill(doc, 'full name', input.name.trim());
   doc = fill(doc, 'start', start.month);
