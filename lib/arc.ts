@@ -1,5 +1,7 @@
 /** "Character arc": the scenes of one character, summarised, with the questions the actor fills in. */
 
+import { bidiPieces } from './bidi';
+
 export interface ArcScene {
   /** the scene's number as the script gives it ("12", "12א", "3.4") */
   number: string;
@@ -64,7 +66,7 @@ export async function arcToDocx(character: string, parts: ArcPart[]): Promise<Bl
       bidirectional: true,
       alignment: o.center ? AlignmentType.CENTER : AlignmentType.START,
       spacing: { before: o.before ?? 0, after: o.after ?? 80, line: 300 },
-      children: [new TextRun({ text, bold: o.bold, size: o.size ?? 24, font: FONT, rightToLeft: true, color: o.color })],
+      children: bidiPieces(text).map((b) => new TextRun({ text: b.text, bold: o.bold, size: o.size ?? 24, font: FONT, rightToLeft: b.rtl, color: o.color })),
     });
   const children = [p(arcTitle(character), { bold: true, size: 36, center: true, after: 300 })];
   for (const part of parts) {

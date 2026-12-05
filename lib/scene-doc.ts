@@ -1,5 +1,6 @@
 import { AlignmentType, BorderStyle, Document, Footer, Header, ImageRun, Packer, Paragraph, TextRun } from 'docx';
 import type { ChubbuckInput } from './chubbuck';
+import { bidiPieces } from './bidi';
 import { CHUBBUCK_LOGO_JPEG } from './chubbuck-logo';
 
 export interface SceneDocInput extends ChubbuckInput {
@@ -17,8 +18,9 @@ const COLUMN_INDENT = 1900;
 /** Printed at the bottom of every page, 10pt. */
 const USAGE_NOTICE = 'לשימוש בשיעורי משחק בלבד. אסור להעלות הטקסט המתורגם או צילום שלו מהשיעור לרשת.';
 
+/** The text as runs: Hebrew right to left, numbers and Latin words left to right (see bidiPieces). */
 const run = (text: string, opts: { bold?: boolean; size?: number; underline?: boolean; color?: string } = {}) =>
-  new TextRun({ text, font: FONT, rightToLeft: true, size: opts.size ?? 21, bold: opts.bold, color: opts.color, underline: opts.underline ? {} : undefined });
+  bidiPieces(text).map((b) => new TextRun({ text: b.text, font: FONT, rightToLeft: b.rtl, size: opts.size ?? 21, bold: opts.bold, color: opts.color, underline: opts.underline ? {} : undefined }));
 
 /** The heading of the example: `דיאלוג זוג - מתוך: "21 Grams"`. */
 export function sceneHeading(kind: string, title: string): string {
@@ -39,12 +41,12 @@ export async function buildSceneDocx(input: SceneDocInput): Promise<Buffer> {
     const parts = l.text.split(/\n+/).map((t) => t.trim()).filter(Boolean);
     if (!l.speaker) {
       // a stage direction between the speeches
-      parts.forEach((t, i) => body.push(new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, spacing: { after: i === parts.length - 1 ? 260 : 0, line: 264 }, children: [run(t)] })));
+      parts.forEach((t, i) => body.push(new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, spacing: { after: i === parts.length - 1 ? 260 : 0, line: 264 }, children: [...run(t)] })));
       continue;
     }
-    body.push(new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, keepNext: true, indent: column, spacing: { after: 20, line: 264 }, children: [run(l.speaker, { bold: true })] }));
+    body.push(new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, keepNext: true, indent: column, spacing: { after: 20, line: 264 }, children: [...run(l.speaker, { bold: true })] }));
     parts.forEach((t, i) =>
-      body.push(new Paragraph({ bidirectional: true, alignment: AlignmentType.BOTH, indent: column, spacing: { after: i === parts.length - 1 ? 260 : 0, line: 264 }, children: [run(t)] }))
+      body.push(new Paragraph({ bidirectional: true, alignment: AlignmentType.BOTH, indent: column, spacing: { after: i === parts.length - 1 ? 260 : 0, line: 264 }, children: [...run(t)] }))
     );
   }
 
@@ -77,7 +79,7 @@ export async function buildSceneDocx(input: SceneDocInput): Promise<Buffer> {
                 alignment: AlignmentType.CENTER,
                 border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'A6A6A6', space: 6 } },
                 spacing: { after: 40 },
-                children: [run(USAGE_NOTICE, { size: 20 })],
+                children: [...run(USAGE_NOTICE, { size: 20 })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -88,8 +90,8 @@ export async function buildSceneDocx(input: SceneDocInput): Promise<Buffer> {
         },
         children: [
           // A title in Latin letters ("21 Grams") keeps its own word order inside the Hebrew heading.
-          new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, spacing: { after: 80 }, children: [run(sceneHeading(input.kind, input.title).replace(/"([^"]*[A-Za-z][^"]*)"/, '"\u200E$1\u200E"'), { bold: true, underline: true, size: 24 })] }),
-          new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, spacing: { after: 360 }, children: [run(input.author, { size: 22 })] }),
+          new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, spacing: { after: 80 }, children: [...run(sceneHeading(input.kind, input.title).replace(/"([^"]*[A-Za-z][^"]*)"/, '"\u200E$1\u200E"'), { bold: true, underline: true, size: 24 })] }),
+          new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, spacing: { after: 360 }, children: [...run(input.author, { size: 22 })] }),
           ...body,
         ],
       },

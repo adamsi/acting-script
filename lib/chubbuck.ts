@@ -17,6 +17,7 @@ import {
   VerticalAlign,
   WidthType,
 } from 'docx';
+import { bidiPieces } from './bidi';
 
 export interface ChubbuckInput {
   title: string;
@@ -58,8 +59,9 @@ const TEXT_COLUMN = 1;
 const COL_W = COLUMNS.map(([, f]) => Math.round(WIDTH * f));
 COL_W[COL_W.length - 1] += WIDTH - COL_W.reduce((a, b) => a + b, 0);
 
+/** The text as runs: Hebrew right to left, numbers and Latin words left to right (see bidiPieces). */
 const run = (text: string, opts: { bold?: boolean; size?: number; color?: string } = {}) =>
-  new TextRun({ text, font: FONT, rightToLeft: true, size: opts.size ?? 22, bold: opts.bold, color: opts.color });
+  bidiPieces(text).map((b) => new TextRun({ text: b.text, font: FONT, rightToLeft: b.rtl, size: opts.size ?? 22, bold: opts.bold, color: opts.color }));
 
 const para = (children: TextRun[], opts: { center?: boolean; before?: number; after?: number } = {}) =>
   new Paragraph({
@@ -93,7 +95,7 @@ function fieldsBox(): Table {
         right: opts.start ? FRAME : SEP,
         left: opts.end ? FRAME : SEP,
       },
-      children: [para(label ? [run(label, { bold: true }), run(' ')] : [run('')])],
+      children: [para(label ? [...run(label, { bold: true }), ...run(' ')] : [...run('')])],
     });
   const row = (children: TableCell[]) => new TableRow({ cantSplit: true, height: { value: 520, rule: HeightRule.ATLEAST }, children });
 
@@ -156,7 +158,7 @@ function workTable(lines: ChubbuckInput['lines']): Table {
   const header = new TableRow({
     tableHeader: true, // repeated at the top of every page
     cantSplit: true,
-    children: COLUMNS.map(([title], i) => cell([para([run(title, { bold: true, size: 21 })], { center: true })], COL_W[i], { header: true })),
+    children: COLUMNS.map(([title], i) => cell([para([...run(title, { bold: true, size: 21 })], { center: true })], COL_W[i], { header: true })),
   });
   const rows = lines.map(
     (l, row) =>
@@ -166,8 +168,8 @@ function workTable(lines: ChubbuckInput['lines']): Table {
         height: { value: 1000, rule: HeightRule.ATLEAST },
         children: COL_W.map((w, i) =>
           i === TEXT_COLUMN
-            ? cell([para([run(l.speaker, { bold: true })], { after: 40 }), ...l.text.split(/\n+/).map((t) => para([run(t.trim())]))], w, { last: row === lines.length - 1 })
-            : cell([para([run('')])], w, { last: row === lines.length - 1 })
+            ? cell([para([...run(l.speaker, { bold: true })], { after: 40 }), ...l.text.split(/\n+/).map((t) => para([...run(t.trim())]))], w, { last: row === lines.length - 1 })
+            : cell([para([...run('')])], w, { last: row === lines.length - 1 })
         ),
       })
   );
@@ -207,9 +209,9 @@ export async function buildChubbuckDocx(input: ChubbuckInput): Promise<Buffer> {
           }),
         },
         children: [
-          para([run(input.title || 'סצנה', { bold: true, size: 32 })], { center: true }),
-          ...(input.author ? [para([run(input.author, { size: 22, color: '595959' })], { center: true })] : []),
-          para([run('טבלת עבודה בשיטת צ׳בק', { size: 20, color: '7F7F7F' })], { center: true, after: 200 }),
+          para([...run(input.title || 'סצנה', { bold: true, size: 32 })], { center: true }),
+          ...(input.author ? [para([...run(input.author, { size: 22, color: '595959' })], { center: true })] : []),
+          para([...run('טבלת עבודה בשיטת צ׳בק', { size: 20, color: '7F7F7F' })], { center: true, after: 200 }),
           fieldsBox(),
           // A small gap; it also keeps Word from merging the two tables. No page break: the table
           // starts right below the box, so there is never an empty page.
