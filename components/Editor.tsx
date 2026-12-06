@@ -24,6 +24,12 @@ export function CharactersEditor({ draft, setDraft, voices, voicesEnabled = true
     });
   }
 
+  /** Choosing a voice also fills in the character's gender: the voice's own. */
+  function setVoice(c: DraftCharacter, voiceId: string) {
+    const g = voices.find((v) => v.id === voiceId)?.gender;
+    update(c.key, { voice_id: voiceId, ...(g === 'male' || g === 'female' ? { gender: g } : {}) });
+  }
+
   async function preview(c: DraftCharacter) {
     if (!c.voice_id) return;
     unlockAudio();
@@ -89,7 +95,7 @@ export function CharactersEditor({ draft, setDraft, voices, voicesEnabled = true
                   value={c.voice_id}
                   placeholder={c.voice_id || '—'}
                   options={voices.map((v) => ({ value: v.id, label: `${v.name} · ${genderLabel(v.gender)}`, hint: v.description }))}
-                  onChange={(v) => update(c.key, { voice_id: v })}
+                  onChange={(v) => setVoice(c, v)}
                 />
                 <button className="btn" onClick={() => preview(c)} disabled={!c.voice_id || previewing === c.key}>
                   {previewing === c.key ? '…' : `▶ ${t('listen')}`}
