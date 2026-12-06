@@ -4,6 +4,7 @@ import { api } from '@/lib/client';
 import { useI18n } from '@/lib/i18n';
 import type { UsageReport } from '@/lib/usage';
 import type { AdminUser, AdminUserPage } from '@/lib/users';
+import AdminMessages from '@/components/AdminMessages';
 import { Page, Status, TopBar } from '@/components/ui';
 
 interface Settings {
@@ -245,6 +246,8 @@ export default function Admin() {
                 </>
               )}
             </section>
+
+            <AdminMessages />
 
             <Users />
           </>

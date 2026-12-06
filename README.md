@@ -72,6 +72,13 @@ for the next ten, and a search by name or email. Each row shows when the account
 it saved, and has a **Delete** button (after a confirmation) that removes the Clerk account together with
 its scenes, recordings and worksheets. Admin accounts cannot be deleted from the panel.
 
+## Fault reports and suggestions
+
+The foot of every page has two links, **דיווח על תקלה** and **הצעה לשיפור**. Each opens a short form;
+what the user writes is saved with their account and the page they were on (up to 20 messages per
+account per day). Only admins see the messages, in the admin panel under **פניות משתמשים**: filter by
+kind, mark as handled, or delete.
+
 ## Stack
 
 Next.js (App Router) — frontend and API routes in one project, deployable to Vercel as is.

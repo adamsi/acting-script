@@ -90,6 +90,17 @@ create table if not exists rehearsals (
   created_at timestamptz not null default now()
 );
 create index if not exists rehearsals_day_idx on rehearsals(day);
+create table if not exists feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null,
+  kind text not null,
+  message text not null,
+  page text not null default '',
+  device text not null default '',
+  handled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_time_idx on feedback(created_at desc);
 create index if not exists lines_script_idx on lines(script_id, idx);
 create index if not exists characters_script_idx on characters(script_id, idx);
 `;

@@ -1,4 +1,5 @@
 'use client';
+import { FeedbackFooter } from '@/components/Feedback';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/client';
 import { useI18n, type Key } from '@/lib/i18n';
@@ -378,6 +379,7 @@ export default function Rehearsals() {
           </div>
         </div>
         <p className="text-center text-sm text-dim">{t('calHint')}</p>
+        <FeedbackFooter />
       </main>
 
       {form && (

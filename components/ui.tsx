@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { UserButton } from '@clerk/nextjs';
 import { useI18n } from '@/lib/i18n';
 import { actionLabel } from '@/lib/text';
+import { FeedbackFooter } from './Feedback';
 import { LangMenu } from './LangMenu';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -43,7 +44,12 @@ export function TopBar({ title, back, right, logo }: { title: string; back?: str
 }
 
 export function Page({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 pb-32">{children}</main>;
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 pb-32">
+      {children}
+      <FeedbackFooter />
+    </main>
+  );
 }
 
 export function Status({ error, onRetry }: { error?: string; onRetry?: () => void }) {
