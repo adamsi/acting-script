@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ADLER_ACTIONS, ADLER_GROUPS, makeGame, makeRound } from '../lib/actions-game';
 
 describe('actions game', () => {
-  it('has three Chubbuck actions in "לגרום לך ל..." for every Adler action, none repeated', () => {
-    const all = ADLER_ACTIONS.flatMap((a) => a.chubbuck);
-    for (const text of all) expect(text).toMatch(/^לגרום לך ל/);
-    expect(new Set(all).size).toBe(all.length);
+  it('has at least three Chubbuck actions in "לגרום לך ל..." for every Adler action, none repeated within an action', () => {
+    for (const a of ADLER_ACTIONS) {
+      expect(a.chubbuck.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(a.chubbuck).size).toBe(a.chubbuck.length);
+      for (const text of a.chubbuck) expect(text).toMatch(/^לגרום לך ל/);
+    }
     for (const a of ADLER_ACTIONS) expect(ADLER_GROUPS[a.group]).toBeDefined();
     expect(ADLER_ACTIONS).toHaveLength(29);
   });
@@ -16,11 +18,13 @@ describe('actions game', () => {
         const r = makeRound(action);
         expect(r.options).toHaveLength(6);
         expect(new Set(r.options.map((o) => o.text)).size).toBe(6);
-        expect(r.options.filter((o) => o.correct).map((o) => o.text).sort()).toEqual([...action.chubbuck].sort());
+        const right = r.options.filter((o) => o.correct);
+        expect(right).toHaveLength(3);
+        for (const o of right) expect(action.chubbuck).toContain(o.text);
         for (const o of r.options.filter((o) => !o.correct)) {
-          const from = ADLER_ACTIONS.find((a) => a.chubbuck.includes(o.text))!;
-          expect(from.group).not.toBe(action.group);
-          expect([from.group, action.group].sort().join()).not.toMatch(/^(0,4|1,2)$/);
+          expect(action.chubbuck).not.toContain(o.text);
+          // it comes from an action of a far group
+          expect(ADLER_ACTIONS.some((a) => a.chubbuck.includes(o.text) && a.group !== action.group && ![a.group, action.group].sort().join().match(/^(0,4|1,2)$/))).toBe(true);
         }
       }
     }
