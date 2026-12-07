@@ -37,6 +37,7 @@
   --color-rose-300: #be123c;
   --color-violet-300: #6d28d9;
   --color-pink-300: #be185d;
+  --color-sky-300: #0369a1;
 }
 /* Main headings (tool names, step names) are the logo's pink on white; on black they keep the text colour. */
 .text-heading { color: #e01655; }

@@ -112,6 +112,21 @@ export default function Home() {
           }
         />
         <ToolCard
+          href="/actions-game"
+          title={t('toolActionsGame')}
+          desc={t('toolActionsGameDesc')}
+          tint="bg-sky-400/15 text-sky-300"
+          icon={
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+              {/* two cards joined by an arrow */}
+              <rect x="4" y="12" width="15" height="22" rx="2.5" />
+              <rect x="29" y="12" width="15" height="22" rx="2.5" />
+              <path d="M21 23h6M24 20l3 3-3 3" />
+              <path d="M8 19h7M8 24h5M33 19h7M33 24h5" />
+            </svg>
+          }
+        />
+        <ToolCard
           href="https://padlet.com/shaharrozen/padlet-d4xy1dckcuzcjxk8"
           external
           title={t('toolPadlet')}
