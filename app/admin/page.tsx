@@ -124,7 +124,8 @@ function Users() {
                 </p>
                 <p className="mt-1 text-sm text-dim">
                   {u.name ? `${u.name} · ` : ''}
-                  {t('usersJoined')} {date(u.createdAt)} · {u.worksheets} {t('usersTables')}
+                  {t('usersJoined')} {date(u.createdAt)}
+                  {u.worksheets !== null && ` · ${u.worksheets} ${t('usersTables')}`}
                 </p>
               </div>
               {u.canDelete && (

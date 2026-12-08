@@ -10,7 +10,9 @@ export interface AdminUser {
   /** ISO dates; lastSignInAt is null for an account that never signed in */
   createdAt: string;
   lastSignInAt: string | null;
-  worksheets: number;
+  /** saved worksheets; null for admin accounts, whose count is not shown */
+  worksheets: number | null;
+  admin: boolean;
   /** the admin's own account and the other admin accounts cannot be deleted from the panel */
   canDelete: boolean;
 }
@@ -38,6 +40,7 @@ export async function listUsers(me: string, q: string, offset: number): Promise<
     for (const r of rows) counts.set(r.user_id as string, r.n as number);
   }
   const users = page.data.map((u) => {
+    const admin = u.emailAddresses.some((e) => isAdminEmail(e.emailAddress));
     const primary = u.emailAddresses.find((e) => e.id === u.primaryEmailAddressId) ?? u.emailAddresses[0];
     return {
       id: u.id,
@@ -45,8 +48,9 @@ export async function listUsers(me: string, q: string, offset: number): Promise<
       name: [u.firstName, u.lastName].filter(Boolean).join(' '),
       createdAt: new Date(u.createdAt).toISOString(),
       lastSignInAt: u.lastSignInAt ? new Date(u.lastSignInAt).toISOString() : null,
-      worksheets: counts.get(u.id) ?? 0,
-      canDelete: u.id !== me && !u.emailAddresses.some((e) => isAdminEmail(e.emailAddress)),
+      worksheets: admin ? null : (counts.get(u.id) ?? 0),
+      admin,
+      canDelete: u.id !== me && !admin,
     };
   });
   return { users, total: page.totalCount };
