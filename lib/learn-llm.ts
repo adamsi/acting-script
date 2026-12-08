@@ -1,3 +1,4 @@
+import { flattenBrackets, inBrackets } from './text';
 import type { LearnParsed } from './learn-parse';
 import { plain } from './script/lines';
 import { leadingNames, nameKey, splitName } from './script/parse';
@@ -114,7 +115,7 @@ export function assemble(raw: RawLine[], labels: ScriptLabels): LearnParsed | nu
     if (current && t) current.text = current.text ? `${current.text} ${t}` : t;
   };
   const flush = () => {
-    if (current && direction.length) add(`(${direction.join(' ')})`);
+    if (current && direction.length) add(inBrackets(direction));
     direction = [];
   };
   const open = (c: number) => {
@@ -162,6 +163,7 @@ export function assemble(raw: RawLine[], labels: ScriptLabels): LearnParsed | nu
   });
   flush();
 
+  for (const s of lines) s.text = flattenBrackets(s.text);
   const spoken = lines.filter((s) => s.text.trim());
   if (!spoken.length) return null;
   const used = new Map<string, string>();

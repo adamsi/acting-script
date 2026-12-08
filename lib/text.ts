@@ -14,8 +14,33 @@ export function actionLabel(action: string | undefined | null): string {
   return a ? `(${a})` : '';
 }
 
+/**
+ * Brackets inside brackets become one pair: "((קמה))" and "(קמה (לאט) והולכת)" read as a single
+ * direction. Nested brackets would otherwise leave a stray ")" that is shown twice and read aloud.
+ */
+export function flattenBrackets(text: string): string {
+  if (!/[(\[][^)\]]*[(\[]/.test(text)) return text;
+  let out = '';
+  let depth = 0;
+  for (const ch of text) {
+    if (ch === '(' || ch === '[') {
+      if (depth++ === 0) out += ch;
+    } else if (ch === ')' || ch === ']') {
+      if (depth === 0) out += ch;
+      else if (--depth === 0) out += ch;
+    } else out += ch;
+  }
+  return out.replace(/([(\[])\s+/g, '$1').replace(/\s+([)\]])/g, '$1').replace(/ {2,}/g, ' ');
+}
+
+/** Stage-direction lines as one direction in a single pair of brackets, whatever brackets they came with. */
+export function inBrackets(parts: string[]): string {
+  const inner = parts.join(' ').replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+  return inner ? `(${inner})` : '';
+}
+
 export function spokenText(text: string): string {
-  return text
+  return flattenBrackets(text)
     .split(DIRECTION_RE)
     .filter((_, i) => i % 2 === 0)
     .join(' ')
@@ -35,7 +60,7 @@ export interface Seg {
 export function segments(text: string): { segs: Seg[]; count: number } {
   const segs: Seg[] = [];
   let count = 0;
-  text.split(DIRECTION_RE).forEach((part, i) => {
+  flattenBrackets(text).split(DIRECTION_RE).forEach((part, i) => {
     if (!part) return;
     if (i % 2 === 1) {
       segs.push({ t: part, dir: true, n: -1 });

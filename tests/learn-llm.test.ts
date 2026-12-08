@@ -66,6 +66,17 @@ describe('speeches built from the model\'s labels', () => {
     expect(assemble([], labels([], []))).toBeNull();
   });
 
+  it('never doubles brackets: directions that already have some, or that span lines', () => {
+    const r = raw(['דנה: שלום.', '(היא קמה', 'והולכת לדלת)', 'יוסי: לאן?', '(מחייך) מתקרב אליה.', 'דנה: ((בשקט)) הביתה. (קמה (לאט) ויוצאת)']);
+    const p = assemble(r, labels([['דנה', 'female'], ['יוסי', 'male']], ['0s0', '1d', '2d', '3s1', '4d', '5s0']));
+    expect(speeches(p)).toEqual(['דנה: שלום. (היא קמה והולכת לדלת)', 'יוסי: לאן? (מחייך מתקרב אליה.)', 'דנה: (בשקט) הביתה. (קמה לאט ויוצאת)']);
+    for (const l of p!.lines) expect(l.text).not.toMatch(/\(\(|\)\)/);
+    expect(spokenText(p!.lines[2].text)).toBe('הביתה.');
+    // lines saved before this fix are read correctly too
+    expect(spokenText('טוב. ((יוצא מהחדר))')).toBe('טוב.');
+    expect(spokenText('רגילה (אחת) ועוד (שתיים).')).toBe('רגילה ועוד .');
+  });
+
   it('shows the model each line with its number and look', () => {
     expect(numbered([{ text: 'דנה', bold: true, boldPrefix: '', centered: true }, { text: 'שלום', bold: false, boldPrefix: '', italic: true }])).toBe('0|BC| דנה\n1|I| שלום');
   });

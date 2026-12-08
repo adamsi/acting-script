@@ -1,3 +1,4 @@
+import { flattenBrackets, inBrackets } from '../text';
 import { plain } from './lines';
 import type { ParsedScript, RawLine, Speech } from './types';
 
@@ -239,7 +240,7 @@ export function parseScript(lines: RawLine[], options: ParseOptions = {}): Parse
     s.text = s.text ? `${s.text} ${t}` : t;
   };
   const flush = () => {
-    if (current && direction.length) add(current, `(${direction.join(' ')})`);
+    if (current && direction.length) add(current, inBrackets(direction));
     direction = [];
   };
 
@@ -262,6 +263,8 @@ export function parseScript(lines: RawLine[], options: ParseOptions = {}): Parse
   }
   flush();
 
+  // Only where directions are being marked: otherwise the text is kept exactly as written.
+  if (options.markDirections) for (const s of speeches) s.text = flattenBrackets(s.text);
   return { title, author, recognized: true, speeches: speeches.filter((s) => s.text.trim()) };
 }
 
