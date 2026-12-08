@@ -111,3 +111,65 @@ export async function analyzeArc(character: string, scriptText: string): Promise
     .filter((s) => typeof s.summary === 'string' && s.summary.trim())
     .map((s) => ({ number: String(s.number ?? '').trim().slice(0, 20), summary: String(s.summary).trim().split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6).join('\n') }));
 }
+
+export interface GeminiUsage {
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  /** tokens the model spent thinking; billed like output */
+  thinkingTokens: number;
+}
+
+/** One request that must answer with JSON of the given shape. Throws HttpError on any failure. */
+export async function geminiJson<T>(opts: { system: string; user: string; schema: unknown; maxOutputTokens: number; timeoutMs: number; thinking?: 'off' | 'low' }): Promise<{ data: T; usage: GeminiUsage }> {
+  if (!key()) throw new HttpError(503, 'not_configured', 'GEMINI_API_KEY is missing.');
+  const name = await model();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs);
+  // Labelling does not need the model to think first; where a model does not take the setting, ask without it.
+  const thinkingConfig = opts.thinking === 'off' ? { thinkingBudget: 0 } : opts.thinking === 'low' ? { thinkingLevel: 'low' } : null;
+  const ask = (withThinking: boolean) =>
+    fetch(`${BASE}/models/${name}:generateContent`, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'x-goog-api-key': key(), 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: opts.system }] },
+        contents: [{ role: 'user', parts: [{ text: opts.user }] }],
+        generationConfig: {
+          temperature: 0,
+          maxOutputTokens: opts.maxOutputTokens,
+          responseMimeType: 'application/json',
+          responseSchema: opts.schema,
+          ...(withThinking && thinkingConfig ? { thinkingConfig } : {}),
+        },
+      }),
+    });
+  let res: Response;
+  try {
+    res = await ask(true);
+    if (res.status === 400 && thinkingConfig) res = await ask(false);
+  } catch (e) {
+    throw new HttpError(504, 'ai_timeout', ctrl.signal.aborted ? 'Gemini took too long.' : `Could not reach Gemini: ${e instanceof Error ? e.message : e}`);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok) {
+    const detail = ((await res.json().catch(() => null)) as { error?: { message?: string } } | null)?.error?.message ?? '';
+    console.error('Gemini error', res.status, name, detail);
+    throw new HttpError(res.status === 429 ? 429 : 502, res.status === 429 ? 'ai_busy' : 'ai_failed', `Gemini failed (${res.status}${detail ? `: ${detail.slice(0, 200)}` : ''}).`);
+  }
+  const body = (await res.json()) as {
+    candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+  };
+  const text = (body.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+  let data: T;
+  try {
+    data = JSON.parse(text) as T;
+  } catch {
+    throw new HttpError(502, body.candidates?.[0]?.finishReason === 'MAX_TOKENS' ? 'ai_too_long' : 'ai_failed', 'Gemini did not return a usable answer.');
+  }
+  const u = body.usageMetadata ?? {};
+  return { data, usage: { model: name, inputTokens: u.promptTokenCount ?? 0, outputTokens: u.candidatesTokenCount ?? 0, thinkingTokens: u.thoughtsTokenCount ?? 0 } };
+}

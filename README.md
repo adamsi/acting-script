@@ -24,12 +24,15 @@ there are two tools:
 
 ## How script learning works
 
-1. **Upload** a PDF, Word, ODT, RTF, HTML or text file. The file is read in the browser and the
-   speakers are found by code from the layout (no AI). Stage directions stay in `(parentheses)`;
-   narration lines that are not in brackets (told apart by how they look: italic, or aligned
-   differently from the dialogue) are put in brackets too. Whatever is in brackets is shown, never spoken.
+1. **Upload** a PDF, Word, ODT, RTF, HTML or text file. The file is read in the browser. A language
+   model (Gemini, the same key as the character arc) then labels every line: a speaker's name, something
+   said, a stage direction, or not part of the scene. The speeches are built from the original lines, so
+   the text stays exactly as in the file; the model never rewrites it. Stage directions, narration and
+   scene headings are put in `(parentheses)`; whatever is in brackets is shown, never spoken. The model
+   also fills in each character's gender. If the model is not configured, fails, or the user passed the
+   monthly limit (80 scripts), the same job is done by code from the layout alone, as before.
 2. **Confirm** the characters (name, gender, voice with preview), choose **who you are**, then confirm
-   the lines. Gender is only filled in when the name says so ("הוא", "אמא"); otherwise the user chooses.
+   the lines. Without the model, gender is only filled in when the name says so ("הוא", "אמא").
 3. **Choose how the other characters are recorded**: AI voices (the default, **Inworld TTS**) or the
    user's own voice. With own voice, a recorder goes through the other characters' lines one by one
    (record, listen, record again, save). Recordings are stored in the database and are created once;
