@@ -3,7 +3,7 @@ import { useUser } from '@clerk/nextjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, useConfig } from '@/lib/client';
 import { useI18n, type Key } from '@/lib/i18n';
-import { LOCK_CHECKLIST, STUDIO_RULES } from '@/lib/studio-rules';
+import { israeliId, LOCK_CHECKLIST, STUDIO_RULES } from '@/lib/studio-rules';
 import type { StudioVisit, StudioVisitFull } from '@/lib/studio-visits';
 import SignaturePad, { type SignaturePadHandle } from '@/components/SignaturePad';
 import { Page, Status, TopBar } from '@/components/ui';
@@ -11,6 +11,7 @@ import { Page, Status, TopBar } from '@/components/ui';
 const PROBLEMS: Record<string, Key> = {
   not_accepted: 'studioErrAccept',
   no_name: 'studioErrName',
+  bad_id: 'studioErrId',
   no_signature: 'studioErrSign',
   checklist: 'studioErrChecklist',
   not_found: 'studioErrNoVisit',
@@ -64,6 +65,11 @@ function Visits() {
               {v.lockedAt ? t('studioLocked') : t('studioNotLocked')}
             </span>
           </div>
+          {v.idNumber && (
+            <span>
+              {t('studioId')}: <span dir="ltr" className="font-semibold">{v.idNumber}</span>
+            </span>
+          )}
           {v.accountName && <span className="text-sm text-dim">{v.accountName}</span>}
           <span className="text-dim">
             {t('studioSignedAt')}: <span dir="ltr">{when(v.signedAt)}</span>
@@ -93,6 +99,7 @@ export default function Studio() {
   const [visit, setVisit] = useState<StudioVisit | null | undefined>(undefined);
   const [stage, setStage] = useState<'in' | 'out' | 'admin'>('in');
   const [name, setName] = useState('');
+  const [idNumber, setIdNumber] = useState('');
   const [accepted, setAccepted] = useState(false);
   const [signed, setSigned] = useState(false);
   const [checks, setChecks] = useState<string[]>([]);
@@ -125,10 +132,11 @@ export default function Studio() {
     const signature = pad.current?.toDataURL();
     if (!accepted) return setError(t('studioErrAccept'));
     if (name.trim().length < 2) return setError(t('studioErrName'));
+    if (!israeliId(idNumber)) return setError(t('studioErrId'));
     if (!signature) return setError(t('studioErrSign'));
     setBusy(true);
     try {
-      setVisit(await api<StudioVisit>('/studio', { method: 'POST', body: JSON.stringify({ name, signature, accepted }) }));
+      setVisit(await api<StudioVisit>('/studio', { method: 'POST', body: JSON.stringify({ name, idNumber, signature, accepted }) }));
       setChecks([]);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
@@ -212,6 +220,18 @@ export default function Studio() {
               <label className="flex flex-col gap-1.5">
                 <span className="font-semibold">{t('studioName')}</span>
                 <input className="field" dir="auto" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-semibold">{t('studioId')}</span>
+                <input
+                  className="field"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={11}
+                  value={idNumber}
+                  onChange={(e) => setIdNumber(e.target.value.replace(/[^\d\s-]/g, ''))}
+                  aria-invalid={idNumber.length >= 9 && !israeliId(idNumber)}
+                />
               </label>
               <Check checked={accepted} onChange={setAccepted}>
                 {t('studioAccept')}

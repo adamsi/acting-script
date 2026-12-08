@@ -112,6 +112,7 @@ create table if not exists studio_visits (
   locked_at timestamptz,
   checklist jsonb
 );
+alter table studio_visits add column if not exists id_number text not null default '';
 create index if not exists studio_visits_user_idx on studio_visits(user_id, signed_at desc);
 create index if not exists studio_visits_time_idx on studio_visits(signed_at desc);
 create index if not exists lines_script_idx on lines(script_id, idx);
