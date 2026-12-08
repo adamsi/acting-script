@@ -1,10 +1,64 @@
 'use client';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ADLER_ACTIONS, ADLER_GROUPS, makeGame, type Round } from '@/lib/actions-game';
 import { useI18n } from '@/lib/i18n';
 import { Page, TopBar } from '@/components/ui';
 
 const PICK = 3;
+
+/** The names of the methods (צ׳בק, צ׳בקי, אדלר; Chubbuck, Adler) and anything in quotes, in Chubbuck pink. */
+function Pink({ children }: { children: string }) {
+  const parts = children.split(/("[^"]*"|סטלה אדלר|אדלר|צ['׳]בקי?|Stella Adler|Adler|Chubbuck)/g);
+  return <>{parts.map((part, i) => (i % 2 ? <span key={i} className="text-brand font-semibold">{part}</span> : part))}</>;
+}
+
+/** The game's explanation, as the studio wrote it. */
+const EXPLANATION: string[] = [
+  'לפניכם משחק התאמות בין "פעולות" שמנוסחות בצורה המיושנת של סטלה אדלר, ששמה את הפוקוס על מה שהשחקן עושה, לבין ניסוח פעולות צ׳בקי, שמעביר את הפוקוס לשינוי שהשחקנית פועלת להשיג אצל הפרטנר.',
+  'בשיטת צ׳בק, ניסוח "הפעולה" בפורמט "לגרום לך להרגיש / להבין / לעשות / להגיד משהו" בא להבטיח שכשחקן תהיה עסוק בפרטנר ולא רק בעצמך.',
+];
+
+function Explanation({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col items-center gap-4 pt-2 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-wide.jpg" alt="צ׳בק" width={360} height={235} className="h-24 w-auto rounded-xl shadow-lg shadow-black/20" />
+        <h2 className="text-brand flex flex-col gap-1 text-3xl font-bold leading-tight">
+          משחק הפעולות
+          <span className="text-xl">אדלר ← צ׳בק</span>
+        </h2>
+      </div>
+      <div className="card flex flex-col gap-4 p-5 text-lg leading-relaxed" dir="rtl" lang="he">
+        {EXPLANATION.map((p) => (
+          <p key={p}>
+            <Pink>{p}</Pink>
+          </p>
+        ))}
+        <h3 className="text-brand mt-1 text-xl font-bold">במשחק בפועל</h3>
+        <p>
+          <Pink>מכניסים את הפעולות בצורה &quot;דיבורית&quot; ופשוטה בדיאלוג הפנימי.</Pink>
+        </p>
+        <p className="rounded-xl border-s-4 border-brand bg-brand/10 p-4">
+          בזמן המשחק בפועל, <span className="text-brand font-semibold">&quot;לגרום לך לחבק אותי&quot;</span> יתורגם ל<span className="text-brand font-semibold">&quot;תחבק אותי&quot;</span> או ל<span className="text-brand font-semibold">&quot;לא תחבק אותי?&quot;</span>
+        </p>
+        <p className="text-brand text-center text-2xl font-bold">תהנו!</p>
+      </div>
+      <div className="card flex flex-col gap-2 p-5 text-lg leading-relaxed">
+        <h3 className="text-brand text-xl font-bold">{t('gameHow')}</h3>
+        <p>
+          <Pink>{t('gameIntro1')}</Pink>
+        </p>
+        <p>
+          <Pink>{t('gameIntro2')}</Pink>
+        </p>
+        <p className="text-dim">{t('gameIntro3')}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 /** The look of one answer: chosen or not, and once checked, right or wrong. */
 function optionClass(chosen: boolean, checked: boolean, correct: boolean): string {
@@ -40,11 +94,7 @@ export default function ActionsGame() {
       <>
         <TopBar title={title} back="/" />
         <Page>
-          <div className="card flex flex-col gap-3 p-5 text-lg leading-relaxed">
-            <p>{t('gameIntro1')}</p>
-            <p>{t('gameIntro2')}</p>
-            <p className="text-dim">{t('gameIntro3')}</p>
-          </div>
+          <Explanation>
           <div className="flex flex-col gap-3 sm:flex-row">
             <button className="btn btn-primary flex-1" onClick={() => start(10)}>
               {t('gameShort')}
@@ -53,6 +103,7 @@ export default function ActionsGame() {
               {t('gameAll').replace('{n}', String(ADLER_ACTIONS.length))}
             </button>
           </div>
+          </Explanation>
         </Page>
       </>
     );

@@ -127,6 +127,7 @@ const dict = {
   certDownloaded: ['הורדו {n} תעודות בקובץ ZIP.', 'Downloaded {n} certificates in a ZIP file.'],
   toolActionsGame: ['משחק הפעולות', 'Actions game'],
   toolActionsGameDesc: ['מתאימים לפעולה של סטלה אדלר את הפעולות לפי שיטת צ׳בק', 'Match Chubbuck actions to a Stella Adler action'],
+  gameHow: ['איך משחקים?', 'How to play'],
   gameIntro1: ['בכל סיבוב מופיעה פעולה על הפרטנר מהרשימה של סטלה אדלר.', 'Each round shows an action directed at a partner, from Stella Adler’s list.'],
   gameIntro2: ['בחרו מתוך שש האפשרויות את שלוש הפעולות לפי צ׳בק שמתאימות לה - פעולות בפורמט "לגרום לך ל...".', 'Out of six, choose the three Chubbuck actions that match it - actions in the form "to get you to...".'],
   gameIntro3: ['כל תשובה נכונה שווה נקודה.', 'Each right answer is worth a point.'],

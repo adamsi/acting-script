@@ -39,6 +39,10 @@
   --color-pink-300: #be185d;
   --color-sky-300: #0369a1;
 }
+/* Chubbuck pink, for the method's name and its highlights: the logo's pink on white, a lighter pink on black. */
+@theme { --color-brand: #e01655; }
+[data-theme="dark"] { --color-brand: #ff5c8d; }
+.text-brand { color: var(--color-brand); }
 /* Main headings (tool names, step names) are the logo's pink on white; on black they keep the text colour. */
 .text-heading { color: #e01655; }
 [data-theme="dark"] .text-heading { color: var(--color-ink); }
