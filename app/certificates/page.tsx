@@ -1,7 +1,8 @@
 'use client';
 import JSZip from 'jszip';
-import { useRef, useState } from 'react';
-import { apiBlob, useConfig } from '@/lib/client';
+import { useEffect, useRef, useState } from 'react';
+import { api, apiBlob, useConfig } from '@/lib/client';
+import { classTitle, type ClassEntry, type ClassPhoto } from '@/lib/class-photo-core';
 import { buildCertificate, namesFromDocx, namesFromText, namesFromXlsx, uniqueFileNames } from '@/lib/certificate';
 import { useI18n } from '@/lib/i18n';
 import { today } from '@/lib/rehearsal-core';
@@ -23,6 +24,46 @@ export default function Certificates() {
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const [classes, setClasses] = useState<ClassPhoto[]>([]);
+  const [classId, setClassId] = useState('');
+  const [people, setPeople] = useState<ClassEntry[]>([]);
+  const [copied, setCopied] = useState(false);
+
+  // participants who sent their details through a class-photo link
+  useEffect(() => {
+    if (!config?.admin) return;
+    api<ClassPhoto[]>('/admin/class-photos').then(setClasses, () => {});
+    const fromLink = new URLSearchParams(window.location.search).get('class');
+    if (fromLink) pickClass(fromLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config?.admin]);
+
+  async function pickClass(id: string) {
+    setClassId(id);
+    setError('');
+    if (!id) return setPeople([]);
+    try {
+      const d = await api<{ class: ClassPhoto; entries: ClassEntry[] }>(`/admin/class-photos/${id}`);
+      const list = d.entries.filter((e) => e.role === 'participant');
+      setPeople(list);
+      setList(list.map((e) => e.name).join('\n'));
+      setStartMonth(String(d.class.month).padStart(2, '0'));
+      setStartYear(String(d.class.year));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  function downloadCsv() {
+    const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const rows = [['שם', 'ת״ז', 'מייל'], ...people.map((p) => [p.name, p.idNumber, p.email])].map((r) => r.map(cell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + rows], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `משתתפים ${startYear}-${startMonth}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
   const names = namesFromText(list);
   const canPickFolder = typeof window !== 'undefined' && typeof (window as PickerWindow).showDirectoryPicker === 'function';
   const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US', { month: 'long' }));
@@ -102,6 +143,61 @@ export default function Certificates() {
     <>
       <TopBar title={t('toolCertificates')} back="/" />
       <Page>
+        {classes.length > 0 && (
+          <label className="flex flex-col gap-1.5">
+            <span className="font-semibold">{t('certFromClass')}</span>
+            <select className="field" value={classId} onChange={(e) => pickClass(e.target.value)}>
+              <option value="">{t('certFromClassNone')}</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {classTitle(c)} ({c.count ?? 0})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {people.length > 0 && (
+          <div className="card flex flex-col gap-2 p-3">
+            <span className="font-semibold">{t('certClassTable')}</span>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-dim">
+                    <th className="p-1.5 text-start font-semibold">{t('studioName')}</th>
+                    <th className="p-1.5 text-start font-semibold">{t('studioId')}</th>
+                    <th className="p-1.5 text-start font-semibold">{t('cpEmail')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {people.map((p) => (
+                    <tr key={p.id} className="border-t border-line">
+                      <td className="p-1.5" dir="auto">{p.name}</td>
+                      <td className="p-1.5" dir="ltr">{p.idNumber}</td>
+                      <td className="p-1.5" dir="ltr">{p.email}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(people.map((p) => p.email).filter(Boolean).join(', ')).catch(() => {});
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }}
+              >
+                {copied ? `✓ ${t('cpCopied')}` : `✉ ${t('certCopyEmails')}`}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={downloadCsv}>
+                ⬇ {t('certDownloadCsv')}
+              </button>
+            </div>
+          </div>
+        )}
+
         <label className="flex flex-col gap-1.5">
           <span className="font-semibold">{t('certIssued')}</span>
           <input className="field" type="date" value={issued} onChange={(e) => setIssued(e.target.value)} />

@@ -180,6 +180,24 @@ const TOOLS: Tool[] = [
         </svg>
     ),
   },
+  {
+    id: 'class-photo',
+    href: '/class-photo',
+    admin: true,
+    title: 'toolClassPhoto',
+    desc: 'toolClassPhotoDesc',
+    tint: 'bg-sky-400/15 text-sky-300',
+    icon: (
+        <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+          {/* a group photo: three faces in a frame */}
+          <rect x="4" y="9" width="40" height="30" rx="3" />
+          <circle cx="15" cy="21" r="3.5" />
+          <circle cx="24" cy="19" r="4" />
+          <circle cx="33" cy="21" r="3.5" />
+          <path d="M9 33c1-4 4-6 6-6s5 2 6 6M17 33c1-5 4-7 7-7s6 2 7 7M27 33c1-4 4-6 6-6s5 2 6 6" />
+        </svg>
+    ),
+  },
 ];
 
 function CardBody({ tool }: { tool: Tool }) {

@@ -115,6 +115,29 @@ create table if not exists studio_visits (
 alter table studio_visits add column if not exists id_number text not null default '';
 create index if not exists studio_visits_user_idx on studio_visits(user_id, signed_at desc);
 create index if not exists studio_visits_time_idx on studio_visits(signed_at desc);
+create table if not exists class_photos (
+  id uuid primary key default gen_random_uuid(),
+  token text not null unique,
+  course text not null,
+  month int not null,
+  year int not null,
+  open boolean not null default true,
+  created_by text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists class_entries (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references class_photos(id) on delete cascade,
+  role text not null default 'participant',
+  name text not null,
+  id_number text not null default '',
+  email text not null default '',
+  photo bytea,
+  photo_mime text not null default 'image/jpeg',
+  photo_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists class_entries_class_idx on class_entries(class_id, created_at);
 create index if not exists lines_script_idx on lines(script_id, idx);
 create index if not exists characters_script_idx on characters(script_id, idx);
 `;

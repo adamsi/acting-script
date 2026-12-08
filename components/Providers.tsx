@@ -11,7 +11,8 @@ function AuthGate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
   const path = usePathname();
 
-  if (path.startsWith('/sign-in') || path.startsWith('/sign-up')) return <>{children}</>;
+  // the class-photo join link is for participants who may have no account
+  if (path.startsWith('/sign-in') || path.startsWith('/sign-up') || path.startsWith('/join/')) return <>{children}</>;
   if (!isLoaded) return null;
   if (isSignedIn) return <>{children}</>;
   return <Landing />;
