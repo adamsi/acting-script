@@ -9,20 +9,27 @@ describe('class photo', () => {
     expect(classTitle({ course: 'קורס צ׳בק מתחילים', month: 3, year: 2020 })).toBe('קורס צ׳בק מתחילים - מרץ 2020');
   });
 
-  it('fills rows of five from the right and centres a short last row', () => {
-    const L = classLayout(13, 2000);
+  it('fits any class on an A4 page, rows from the right, a short last row centred', () => {
+    const L = classLayout(13, true);
+    expect(L.height / L.width).toBeCloseTo(297 / 210, 2);
     expect(L.people).toHaveLength(13);
-    // first participant on the right of the first row
-    const row1 = L.people.slice(0, 5).map((p) => p.photo.x);
+    const cols = L.people.filter((p) => p.photo.y === L.people[0].photo.y).length;
+    const row1 = L.people.slice(0, cols).map((p) => p.photo.x);
     expect([...row1].sort((a, b) => b - a)).toEqual(row1);
-    // the last row of three is centred
-    const last = L.people.slice(10);
-    const left = last[2].photo.x;
-    const right = last[0].photo.x + last[0].photo.w;
-    expect(Math.abs(left - (2000 - right))).toBeLessThan(1);
-    // everything is inside the canvas
-    for (const p of L.people) expect(p.label.y + p.label.h).toBeLessThan(L.height);
-    expect(classLayout(16).height).toBeGreaterThan(classLayout(15).height);
+    const lastRow = L.people.filter((p) => p.photo.y === L.people[12].photo.y);
+    const left = Math.min(...lastRow.map((p) => p.photo.x));
+    const right = Math.max(...lastRow.map((p) => p.photo.x + p.photo.w));
+    expect(Math.abs(left - (L.width - right))).toBeLessThan(1);
+    for (const n of [1, 5, 12, 20, 30, 45, 60]) {
+      const l = classLayout(n, n % 2 === 0);
+      const below = l.teacherLabel.y + l.teacherLabel.h;
+      for (const p of l.people) {
+        expect(p.photo.y).toBeGreaterThan(below);
+        expect(p.label.y + p.label.h).toBeLessThan(l.height - 100);
+        expect(p.photo.x).toBeGreaterThan(100);
+        expect(p.photo.x + p.photo.w).toBeLessThan(l.width - 100);
+      }
+    }
   });
 
   it('reads only photos', () => {

@@ -155,7 +155,7 @@ function ClassView({ id, onBack }: { id: string; onBack: () => void }) {
   const [month, setMonth] = useState(1);
   const [year, setYear] = useState('');
   const [copied, setCopied] = useState(false);
-  const [image, setImage] = useState<{ url: string; file: string } | null>(null);
+  const [image, setImage] = useState<{ url: string; pdf: string; file: string } | null>(null);
   const [making, setMaking] = useState(false);
 
   const load = useCallback(() => {
@@ -171,7 +171,12 @@ function ClassView({ id, onBack }: { id: string; onBack: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   useEffect(load, [load]);
-  useEffect(() => () => void (image && URL.revokeObjectURL(image.url)), [image]);
+  useEffect(
+    () => () => {
+      if (image) [image.url, image.pdf].forEach((u) => URL.revokeObjectURL(u));
+    },
+    [image]
+  );
 
   if (!data) return <Status error={error || undefined} onRetry={load} />;
   const c = data.class;
@@ -196,8 +201,8 @@ function ClassView({ id, onBack }: { id: string; onBack: () => void }) {
     setError('');
     try {
       const person = (e: ClassEntry | undefined) => (e ? { name: e.name, photo: photoUrl(e) } : null);
-      const blob = await drawClassPhoto({ ...c, teacher: person(teacher), assistant: person(assistant), participants: participants.map((p) => person(p)!) });
-      setImage({ url: URL.createObjectURL(blob), file: `תמונת מחזור - ${classTitle(c)}.png` });
+      const out = await drawClassPhoto({ ...c, teacher: person(teacher), assistant: person(assistant), participants: participants.map((p) => person(p)!) });
+      setImage({ url: URL.createObjectURL(out.png), pdf: URL.createObjectURL(out.pdf), file: `תמונת מחזור - ${classTitle(c)}` });
     } catch (e) {
       setError(problem(e));
     } finally {
@@ -294,9 +299,14 @@ function ClassView({ id, onBack }: { id: string; onBack: () => void }) {
         <div className="flex flex-col gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image.url} alt={classTitle(c)} className="w-full rounded-xl border border-line" />
-          <a className="btn btn-primary" href={image.url} download={image.file}>
-            ⬇ {t('cpDownload')}
-          </a>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <a className="btn btn-primary flex-1" href={image.pdf} download={`${image.file}.pdf`}>
+              ⬇ {t('cpDownloadPdf')}
+            </a>
+            <a className="btn flex-1" href={image.url} download={`${image.file}.png`}>
+              ⬇ {t('cpDownload')}
+            </a>
+          </div>
         </div>
       )}
       <button className="btn btn-sm mt-6 self-start text-red-300" onClick={remove}>
