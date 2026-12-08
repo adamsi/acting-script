@@ -101,6 +101,19 @@ create table if not exists feedback (
   created_at timestamptz not null default now()
 );
 create index if not exists feedback_time_idx on feedback(created_at desc);
+create table if not exists studio_visits (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null,
+  name text not null,
+  account_name text not null default '',
+  signature text not null,
+  rules text not null,
+  signed_at timestamptz not null default now(),
+  locked_at timestamptz,
+  checklist jsonb
+);
+create index if not exists studio_visits_user_idx on studio_visits(user_id, signed_at desc);
+create index if not exists studio_visits_time_idx on studio_visits(signed_at desc);
 create index if not exists lines_script_idx on lines(script_id, idx);
 create index if not exists characters_script_idx on characters(script_id, idx);
 `;

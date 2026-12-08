@@ -27,6 +27,20 @@ export default function Home() {
         <p className="pt-2 text-xl text-dim">{t('chooseTool')}</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <ToolCard
+          href="/studio"
+          title={t('toolStudio')}
+          desc={t('toolStudioDesc')}
+          tint="bg-brand/15 text-brand"
+          icon={
+            <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+              {/* a key and a signature line */}
+              <circle cx="15" cy="17" r="7" />
+              <path d="M21 20l16 16M31 30l4-4M35 34l3-3" />
+              <path d="M6 41c3-3 5 1 8-1s4-4 7-2 5 2 8 1" />
+            </svg>
+          }
+        />
+        <ToolCard
           href="/learn"
           title={t('toolLearn')}
           desc={t('toolLearnDesc')}
