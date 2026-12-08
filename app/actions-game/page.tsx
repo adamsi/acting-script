@@ -6,9 +6,12 @@ import { Page, TopBar } from '@/components/ui';
 
 const PICK = 3;
 
-/** The names of the methods (צ׳בק, צ׳בקי, אדלר; Chubbuck, Adler) and anything in quotes, in Chubbuck pink. */
+/**
+ * In Chubbuck pink: the names of the methods (צ׳בק, צ׳בקי, אדלר; Chubbuck, Adler), the key words "שינוי" and
+ * "פרטנר" (with their prefixes: לשינוי, הפרטנר) and anything in quotes.
+ */
 function Pink({ children }: { children: string }) {
-  const parts = children.split(/("[^"]*"|סטלה אדלר|אדלר|צ['׳]בקי?|Stella Adler|Adler|Chubbuck)/g);
+  const parts = children.split(/("[^"]*"|סטלה אדלר|אדלר|צ['׳]בקי?|[א-ת]*(?:שינוי|פרטנר)[א-ת]*|Stella Adler|Adler|Chubbuck|partner)/g);
   return <>{parts.map((part, i) => (i % 2 ? <span key={i} className="text-brand font-semibold">{part}</span> : part))}</>;
 }
 
