@@ -24,7 +24,7 @@ export function scriptLimitsFor(verifiedEmail: string | null, extendedEmails: st
   return verifiedEmail && list.includes(verifiedEmail.trim().toLowerCase()) ? EXTENDED_LIMITS : STANDARD_LIMITS;
 }
 
-export type UsageKind = 'create' | 'arc';
+export type UsageKind = 'create' | 'arc' | 'scene_ai';
 /** Scripts a user can send to the character analysis (an AI request each) per month. */
 export const MAX_ANALYSES_PER_MONTH = 60;
 
@@ -102,4 +102,17 @@ export async function assertCanAnalyze(userId: string) {
 export async function recordAnalysis(userId: string) {
   const sql = await db();
   await sql`insert into usage_events (user_id, kind) values (${userId}, 'arc')`;
+}
+
+/** Pictures read and scenes translated by AI, per user per month. */
+export const MAX_SCENE_AI_PER_MONTH = 60;
+
+export async function assertCanUseSceneAi(userId: string) {
+  if ((await count(userId, 'scene_ai')) >= MAX_SCENE_AI_PER_MONTH)
+    throw new HttpError(429, 'scene_ai_limit', `Monthly limit reached: ${MAX_SCENE_AI_PER_MONTH} scenes read or translated per month.`);
+}
+
+export async function recordSceneAi(userId: string) {
+  const sql = await db();
+  await sql`insert into usage_events (user_id, kind) values (${userId}, 'scene_ai')`;
 }

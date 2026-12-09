@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { apiBlob } from '@/lib/client';
+import { api, apiBlob } from '@/lib/client';
 import { errorText, useI18n, useUploadLimits, type Key } from '@/lib/i18n';
-import { draftFromParsed, toWorksheet, type Draft } from '@/lib/table-draft';
+import { draftFromParsed, draftFromScene, mostlyForeign, toWorksheet, type Draft } from '@/lib/table-draft';
+import type { SceneText } from '@/lib/gemini';
 import { ReadError } from '@/lib/script/types';
 import { CharactersEditor, SpeechesEditor } from '@/components/TableEditor';
 import Select from '@/components/Select';
@@ -11,12 +12,25 @@ import { Page, ProgressCard, Stepper, TopBar } from '@/components/ui';
 /** The shared folder that holds the scene library. */
 const DRIVE_URL = 'https://drive.google.com/drive/folders/1QGOSWQwotqiTN-d6cqKQK31gLVcYgFWK';
 const MAX_BYTES = 4 * 1024 * 1024;
+/** A scanned PDF goes to the AI as it is: at most this big (the request has to stay under the server's limit). */
+const MAX_SCAN_BYTES = 3 * 1024 * 1024;
+/** Photos of pages, read together in one go. */
+const MAX_PICTURES = 6;
+const isPicture = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name);
+const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
+async function base64(f: File): Promise<string> {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 type View = 'home' | 'upload' | 'check' | 'ready';
 
 const READ_ERRORS: Record<ReadError['code'], Key> = {
   unsupported: 'unsupported',
   old_doc: 'errOldDoc',
-  image: 'errImage',
+  image: 'scenesMixedFiles',
   empty: 'errEmpty',
   broken: 'errBroken',
 };
@@ -38,7 +52,9 @@ export default function Scenes() {
   const [draft, setDraftState] = useState<Draft | null>(null);
   /** the Hebrew name of the scene type that opens the heading; '' until the script is read */
   const [kind, setKind] = useState('');
-  const [busy, setBusy] = useState<'' | 'parse' | 'build'>('');
+  const [busy, setBusy] = useState<'' | 'parse' | 'ai' | 'translate' | 'build'>('');
+  /** the scene as it was before translating, to go back to */
+  const [original, setOriginal] = useState<Draft | null>(null);
   const [error, setError] = useState('');
   const [file, setFile] = useState<{ url: string; name: string } | null>(null);
 
@@ -55,21 +71,70 @@ export default function Scenes() {
     { value: 'סצינה קבוצתית', label: t('kindGroup') },
   ];
 
-  async function onFile(f: File | undefined) {
-    if (!f) return;
+  function opened(d: Draft) {
+    setDraftState(d);
+    setOriginal(null);
+    setKind(kinds[Math.min(Math.max(d.characters.length, 1), 3) - 1].value);
+    setView('check');
+  }
+
+  /** Photos of the pages, or a scanned PDF: the AI reads the text. */
+  async function readWithAi(files: { mimeType: string; data: string }[]) {
+    setBusy('ai');
+    const scene = await api<SceneText>('/scenes/ai', { method: 'POST', body: JSON.stringify({ action: 'read', files }) });
+    opened(draftFromScene(scene));
+  }
+
+  async function onFiles(list: FileList | null) {
+    const files = [...(list ?? [])];
+    if (!files.length) return;
     setError('');
-    if (f.size > MAX_BYTES) return setError(t('tooBig'));
-    setFileName(f.name);
-    setBusy('parse');
+    setFileName(files.map((f) => f.name).join(', '));
     try {
-      // The script is read in the browser, by code: no server and no AI.
+      if (files.every(isPicture)) {
+        if (files.length > MAX_PICTURES) return setError(t('scenesTooManyPictures').replace('{n}', String(MAX_PICTURES)));
+        setBusy('ai');
+        const { shrinkPhoto } = await import('@/lib/class-photo-canvas');
+        const pictures = [];
+        for (const f of files) {
+          try {
+            pictures.push({ mimeType: 'image/jpeg', data: (await shrinkPhoto(f, 1800, 0.85)).split(',')[1] });
+          } catch {
+            return setError(t('scenesBadPicture'));
+          }
+        }
+        return await readWithAi(pictures);
+      }
+      const f = files[0];
+      if (f.size > MAX_BYTES) return setError(t('tooBig'));
+      setBusy('parse');
+      // A file with text is read in the browser, by code: no server and no AI.
       const [{ readScript }, { parseScript }] = await Promise.all([import('@/lib/script/read'), import('@/lib/script/parse')]);
-      const d = draftFromParsed(parseScript(await readScript(await f.arrayBuffer(), f.name)));
-      setDraftState(d);
-      setKind(kinds[Math.min(Math.max(d.characters.length, 1), 3) - 1].value);
-      setView('check');
+      try {
+        opened(draftFromParsed(parseScript(await readScript(await f.arrayBuffer(), f.name))));
+      } catch (e) {
+        // a scanned PDF has no text in it: the AI reads the pages
+        if (!(e instanceof ReadError && e.code === 'empty' && isPdf(f))) throw e;
+        if (f.size > MAX_SCAN_BYTES) return setError(t('scenesScanTooBig'));
+        await readWithAi([{ mimeType: 'application/pdf', data: await base64(f) }]);
+      }
     } catch (e) {
-      setError(t(e instanceof ReadError ? READ_ERRORS[e.code] : 'errBroken'));
+      setError(e instanceof ReadError ? t(READ_ERRORS[e.code]) : errorText(e, t));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function translate() {
+    if (!draft) return;
+    setError('');
+    setBusy('translate');
+    try {
+      const scene = await api<SceneText>('/scenes/ai', { method: 'POST', body: JSON.stringify({ action: 'translate', ...toWorksheet(draft) }) });
+      setOriginal(draft);
+      setDraftState(draftFromScene(scene));
+    } catch (e) {
+      setError(errorText(e, t));
     } finally {
       setBusy('');
     }
@@ -118,6 +183,8 @@ export default function Scenes() {
         {view !== 'home' && <Stepper steps={[t('stepUpload'), t('stepCheck'), t('stepDownload')]} current={view === 'upload' ? 0 : view === 'check' ? 1 : 2} />}
         {error && <p className="card border-red-400/50 p-4 text-red-300" dir="auto" role="alert">{error}</p>}
         {busy === 'parse' && <ProgressCard title={t('analyzing')} hint={fileName} estimateMs={4000} />}
+        {busy === 'ai' && <ProgressCard title={t('scenesReadingPictures')} hint={fileName} estimateMs={30000} />}
+        {busy === 'translate' && <ProgressCard title={t('scenesTranslating')} estimateMs={40000} />}
         {busy === 'build' && <ProgressCard title={t('sceneCreating')} estimateMs={3000} />}
 
         {!busy && view === 'home' && (
@@ -155,15 +222,17 @@ export default function Scenes() {
         {!busy && view === 'upload' && (
           <label className="card flex cursor-pointer flex-col items-center gap-4 p-10 text-center">
             <span className="text-6xl" aria-hidden>📄</span>
-            <span className="text-xl text-dim">{t('uploadHint')}</span>
+            <span className="text-xl text-dim">{t('scenesUploadHint')}</span>
+            <span className="text-dim">{t('scenesUploadMore')}</span>
             <span className="text-dim">{uploadLimits}</span>
             <span className="btn btn-primary text-xl">{t('chooseFile')}</span>
             <input
               type="file"
               className="sr-only"
-              accept=".pdf,.docx,.odt,.rtf,.html,.htm,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/rtf,text/*"
+              multiple
+              accept=".pdf,.docx,.odt,.rtf,.html,.htm,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/rtf,text/*,image/*"
               onChange={(e) => {
-                onFile(e.target.files?.[0]);
+                onFiles(e.target.files);
                 e.target.value = '';
               }}
             />
@@ -172,6 +241,25 @@ export default function Scenes() {
 
         {!busy && view === 'check' && draft && (
           <>
+            {original ? (
+              <div className="card flex flex-col gap-3 border-emerald-400/40 p-4" role="status">
+                <p className="font-semibold">✓ {t('scenesTranslated')}</p>
+                <p className="text-dim">{t('scenesTranslatedHint')}</p>
+                <button className="btn btn-sm self-start" onClick={() => (setDraftState(original), setOriginal(null))}>
+                  {t('scenesBackToOriginal')}
+                </button>
+              </div>
+            ) : (
+              mostlyForeign(draft) && (
+                <div className="card flex flex-col gap-3 border-brand/40 p-4">
+                  <p className="text-lg font-bold">🌐 {t('scenesForeign')}</p>
+                  <p className="text-dim">{t('scenesForeignHint')}</p>
+                  <button className="btn btn-primary" onClick={translate}>
+                    {t('scenesTranslate')}
+                  </button>
+                </div>
+              )
+            )}
             <Select label={t('sceneKind')} value={kind} options={kinds} onChange={setKind} />
             <input className="field text-2xl font-bold" dir="auto" aria-label={t('sceneFrom')} placeholder={t('sceneFrom')} value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} />
             <input className="field" dir="auto" aria-label={t('sceneCredit')} placeholder={t('sceneCredit')} value={draft.author} onChange={(e) => setDraft((d) => ({ ...d, author: e.target.value }))} />

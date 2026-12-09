@@ -2,7 +2,7 @@
 import { classLayout, HEBREW_MONTHS, type Box } from './class-photo-core';
 
 /** Shrinks a photo the participant picked to at most `max` pixels on its long side, as a JPEG data URL. */
-export async function shrinkPhoto(file: File, max = 1400): Promise<string> {
+export async function shrinkPhoto(file: File, max = 1400, quality = 0.88): Promise<string> {
   const img = await loadImage(URL.createObjectURL(file));
   const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
   const c = document.createElement('canvas');
@@ -13,7 +13,7 @@ export async function shrinkPhoto(file: File, max = 1400): Promise<string> {
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(img.src);
-  return c.toDataURL('image/jpeg', 0.88);
+  return c.toDataURL('image/jpeg', quality);
 }
 
 export function loadImage(src: string): Promise<HTMLImageElement> {

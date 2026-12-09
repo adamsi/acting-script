@@ -34,6 +34,18 @@ export function draftFromParsed(p: ParsedScript): Draft {
   };
 }
 
+/** A scene that came back from the AI (read from pictures, or translated). */
+export const draftFromScene = (s: { title: string; author: string; lines: { speaker: string; text: string }[] }): Draft =>
+  draftFromParsed({ title: s.title, author: s.author, speeches: s.lines, recognized: true });
+
+/** True when the scene is written mostly in Latin letters (English, French, Spanish...) rather than Hebrew. */
+export function mostlyForeign(d: Draft): boolean {
+  const text = d.speeches.map((s) => s.text).join(' ');
+  const hebrew = (text.match(/[\u0590-\u05FF]/g) ?? []).length;
+  const latin = (text.match(/[A-Za-z\u00C0-\u024F]/g) ?? []).length;
+  return latin >= 20 && latin > hebrew * 2;
+}
+
 /** What goes into the Word file: one row per non-empty speech. */
 export function toWorksheet(d: Draft): WorksheetInput {
   const names = new Map(d.characters.map((c) => [c.key, c.name.trim()]));
