@@ -24,12 +24,9 @@ export function scriptLimitsFor(verifiedEmail: string | null, extendedEmails: st
   return verifiedEmail && list.includes(verifiedEmail.trim().toLowerCase()) ? EXTENDED_LIMITS : STANDARD_LIMITS;
 }
 
-export type UsageKind = 'create' | 'arc' | 'parse';
+export type UsageKind = 'create' | 'arc' | 'parse' | 'scene_ai';
 /** Scripts a user can have split into speeches by the language model per month; after that the code-only parser is used. */
 export const MAX_PARSES_PER_MONTH = 80;
-}
-
-export type UsageKind = 'create' | 'arc' | 'scene_ai';
 /** Scripts a user can send to the character analysis (an AI request each) per month. */
 export const MAX_ANALYSES_PER_MONTH = 60;
 
