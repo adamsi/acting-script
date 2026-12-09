@@ -1,4 +1,5 @@
 'use client';
+import type { LearnParsed } from '@/lib/learn-parse';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api, draftFromParsed, ensureAudio, pickVoice, useConfig } from '@/lib/client';
@@ -78,9 +79,14 @@ export default function NewScene() {
       // to read it, and the upload fails with "Load failed".
       const bytes = await f.arrayBuffer();
       setFile(new File([bytes], f.name, { type: f.type }));
-      // The script is read in the browser, by code: no AI. Stage directions are put in ( ).
+      // The file is read in the browser. A language model then says, line by line, who speaks and what
+      // is a stage direction; the speeches are built from the original text, with directions in ( ).
+      // If that is not available or fails for any reason, the same job is done by code alone.
       const [{ readScript }, { parseForLearning }] = await Promise.all([import('@/lib/script/read'), import('@/lib/learn-parse')]);
-      const parsed = parseForLearning(await readScript(bytes, f.name), [t('placeholderA'), t('placeholderB')]);
+      const raw = await readScript(bytes, f.name);
+      const parsed = await api<LearnParsed>('/learn/parse', { method: 'POST', body: JSON.stringify({ lines: raw }) }).catch(() =>
+        parseForLearning(raw, [t('placeholderA'), t('placeholderB')])
+      );
       const v = await api<Voice[]>(`/voices?lang=${parsed.language}`);
       setVoices(v);
       setRecognized(parsed.recognized);
@@ -140,7 +146,7 @@ export default function NewScene() {
         />
         {error && <p className="card border-red-400/50 p-4 text-red-300" dir="auto">{error}</p>}
 
-        {busy === 'parse' && <ProgressCard title={t('analyzing')} hint={file?.name} estimateMs={4000} />}
+        {busy === 'parse' && <ProgressCard title={t('analyzing')} hint={file?.name} estimateMs={9000} />}
         {busy === 'save' && <ProgressCard title={t('saving')} estimateMs={3000} />}
         {busy === 'record' && <ProgressCard title={t('recording')} hint={t('recordingHint')} done={progress[0]} total={progress[1]} />}
 

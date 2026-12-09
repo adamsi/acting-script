@@ -24,6 +24,11 @@ export function scriptLimitsFor(verifiedEmail: string | null, extendedEmails: st
   return verifiedEmail && list.includes(verifiedEmail.trim().toLowerCase()) ? EXTENDED_LIMITS : STANDARD_LIMITS;
 }
 
+export type UsageKind = 'create' | 'arc' | 'parse';
+/** Scripts a user can have split into speeches by the language model per month; after that the code-only parser is used. */
+export const MAX_PARSES_PER_MONTH = 80;
+}
+
 export type UsageKind = 'create' | 'arc' | 'scene_ai';
 /** Scripts a user can send to the character analysis (an AI request each) per month. */
 export const MAX_ANALYSES_PER_MONTH = 60;
@@ -102,6 +107,16 @@ export async function assertCanAnalyze(userId: string) {
 export async function recordAnalysis(userId: string) {
   const sql = await db();
   await sql`insert into usage_events (user_id, kind) values (${userId}, 'arc')`;
+}
+
+export async function assertCanParse(userId: string) {
+  if ((await count(userId, 'parse')) >= MAX_PARSES_PER_MONTH) throw new HttpError(429, 'parse_limit', 'Monthly limit reached.');
+}
+
+/** `tokens`: what the request cost, input + output, for the record. */
+export async function recordParse(userId: string, tokens: number) {
+  const sql = await db();
+  await sql`insert into usage_events (user_id, kind, amount) values (${userId}, 'parse', ${tokens})`;
 }
 
 /** Pictures read and scenes translated by AI, per user per month. */

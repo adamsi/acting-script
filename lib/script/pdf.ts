@@ -1,4 +1,4 @@
-import { bracketVotes, hasRtl, visualToLogicalRtl } from './bidi';
+import { bracketVotes, hasRtl, visualToLogicalLtrBase, visualToLogicalRtl } from './bidi';
 import { faithful, plain } from './lines';
 import { ReadError, type RawLine } from './types';
 
@@ -86,6 +86,32 @@ export function joinVisual(items: Item[], mirror: boolean): string {
   return isRtlLine(items) ? visualToLogicalRtl(visualPieces(items), mirror).join('') : joinStream(items);
 }
 
+/**
+ * A line whose brackets do not pair up ("((למדריך אתה…") may be a Hebrew line in a left-to-right
+ * paragraph. It is then read that way from where its pieces are drawn, and that reading is used if its
+ * brackets pair up and the rest of it is no odder.
+ */
+export function repairBrackets(items: Item[], text: string, mirror: boolean): string {
+  if (unbalanced(text) === 0 || !isRtlLine(items)) return text;
+  const other = visualToLogicalLtrBase(visualPieces(items), mirror)?.join('');
+  return other !== undefined && unbalanced(other) === 0 && oddity(other) <= oddity(text) ? other : text;
+}
+
+/** Brackets in a line that have no partner. */
+function unbalanced(text: string): number {
+  const open: Record<string, number> = { ')': 0, ']': 0, '}': 0 };
+  const pair: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+  let stray = 0;
+  for (const ch of text) {
+    if (ch in pair) open[pair[ch]]++;
+    else if (ch in open) {
+      if (open[ch] > 0) open[ch]--;
+      else stray++;
+    }
+  }
+  return stray + Object.values(open).reduce((a, b) => a + b, 0);
+}
+
 /** For a whole document: are the brackets of its right-to-left lines stored as drawn? */
 export function bracketsStoredAsDrawn(lines: Item[][]): boolean {
   let votes = 0;
@@ -168,7 +194,7 @@ export async function readPdf(data: ArrayBuffer): Promise<RawLine[]> {
   const lines: PdfLine[] = [];
   for (const { page: p, x0, y0, pageW, pageH, groups } of pages) {
     for (const g of groups) {
-      const text = faithful(order === 'visual' ? joinVisual(g.items, mirror) : joinStream(g.items));
+      const text = faithful(repairBrackets(g.items, order === 'visual' ? joinVisual(g.items, mirror) : joinStream(g.items), mirror));
       if (!plain(text)) continue;
       const solid = g.items.filter((i) => i.str.trim());
       const chars = new Map<string, number>();

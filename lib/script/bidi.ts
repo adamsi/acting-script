@@ -84,6 +84,29 @@ export function visualToLogicalRtl(visual: string[], mirror: boolean): string[] 
 }
 
 /**
+ * The same, for a Hebrew line that sits in a left-to-right paragraph (a common slip in Word): there the
+ * marks before the first word stay at the left edge and the marks after the last word at the right
+ * edge, unmirrored, and only what is between them runs right to left. "(למדריך) אתה מקבל?!!" is then
+ * drawn as  ( … אתה ( למדריך ?!!  and reading it as an ordinary right-to-left line gives "((למדריך".
+ * Returns null when the line has no marks at its edges, so there is nothing to read differently.
+ */
+export function visualToLogicalLtrBase(visual: string[], mirror: boolean): string[] | null {
+  const cls = visual.map(classOf);
+  let a = 0;
+  while (a < visual.length && cls[a] === 'N') a++;
+  let b = visual.length;
+  while (b > a && cls[b - 1] === 'N') b--;
+  if (a === b) return null;
+  // A space next to the words belongs with them (it is the space before or after the edge marks).
+  while (a > 0 && !visual[a - 1].trim()) a--;
+  while (b < visual.length && !visual[b].trim()) b++;
+  const lead = visual.slice(0, a);
+  const trail = visual.slice(b);
+  if (!lead.some((s) => s.trim()) && !trail.some((s) => s.trim())) return null;
+  return [...lead, ...visualToLogicalRtl(visual.slice(a, b), mirror), ...trail];
+}
+
+/**
  * Do the brackets of this line look as stored-as-drawn? Counts bracket pairs read left to right:
  * an opener before its closer (+1) means the brackets are drawn forms, a closer before its opener
  * (-1) means they are the written characters. Used over a whole document to decide on mirroring.

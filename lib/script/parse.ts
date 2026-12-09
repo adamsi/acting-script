@@ -1,3 +1,4 @@
+import { flattenBrackets, inBrackets } from '../text';
 import { plain } from './lines';
 import type { ParsedScript, RawLine, Speech } from './types';
 
@@ -42,7 +43,7 @@ const NOT_A_NAME = /^(סצנה|תמונה|פרק|מערכה|תסריט|הערה|
 const AUTHOR = /^(במאי|בימוי|מאת|כתב|כתיבה|כותב|כותבת|תסריט|תסריטאי|מחבר|מחברת|עיבוד|written by|by|directed by|director|writer)\s*[:\-–—]?\s*(.+)$/i;
 
 /** Splits "דנה (בכעס)" into the name and the direction; null when the text cannot be a name. */
-function splitName(raw: string): { name: string; direction: string } | null {
+export function splitName(raw: string): { name: string; direction: string } | null {
   let s = raw.trim().replace(/[:：]\s*$/, '').trim();
   let direction = '';
   const m = s.match(/^(.*?)\s*(\([^)]*\)|\[[^\]]*\])\s*$/);
@@ -100,6 +101,11 @@ function candidates(lines: RawLine[]): Candidate[] {
     }
   });
   return out;
+}
+
+/** The ways a line can open with a speaker's name ("NAME: text", bold name + text, "NAME - text"), if any. */
+export function leadingNames(l: RawLine): { key: string; name: string; direction: string; rest: string }[] {
+  return candidates([l]).filter((c) => c.kind !== 'header');
 }
 
 interface Scored {
@@ -234,7 +240,7 @@ export function parseScript(lines: RawLine[], options: ParseOptions = {}): Parse
     s.text = s.text ? `${s.text} ${t}` : t;
   };
   const flush = () => {
-    if (current && direction.length) add(current, `(${direction.join(' ')})`);
+    if (current && direction.length) add(current, inBrackets(direction));
     direction = [];
   };
 
@@ -257,6 +263,8 @@ export function parseScript(lines: RawLine[], options: ParseOptions = {}): Parse
   }
   flush();
 
+  // Only where directions are being marked: otherwise the text is kept exactly as written.
+  if (options.markDirections) for (const s of speeches) s.text = flattenBrackets(s.text);
   return { title, author, recognized: true, speeches: speeches.filter((s) => s.text.trim()) };
 }
 

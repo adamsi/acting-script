@@ -30,3 +30,17 @@ describe('bidiPieces', () => {
     expect(xml).not.toContain('12<');
   });
 });
+
+import { visualToLogicalLtrBase } from '../lib/script/bidi';
+
+describe('a Hebrew line laid out in a left-to-right paragraph', () => {
+  // "(למדריך) אתה מקבל ?!!" as drawn, left to right: the first bracket and the last marks stay at the edges,
+  // unmirrored, and the bracket inside the Hebrew is drawn mirrored
+  const drawn = ['', '(', ' ', 'מקבל', ' ', 'אתה', ' ', '(', 'למדריך', '?!!'];
+  it('is read with its brackets paired and its marks at the end', () => {
+    expect(visualToLogicalLtrBase(drawn, true)!.join('')).toBe('(למדריך) אתה מקבל ?!!');
+  });
+  it('has nothing to offer for a line without marks at its edges', () => {
+    expect(visualToLogicalLtrBase(['שלום', ' ', 'עולם'], true)).toBeNull();
+  });
+});
