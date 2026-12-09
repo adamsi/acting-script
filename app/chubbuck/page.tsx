@@ -1,4 +1,6 @@
 'use client';
+import type { LearnParsed } from '@/lib/learn-parse';
+import type { ParsedScript } from '@/lib/script/types';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 import { errorText, useI18n, useUploadLimits, type Key } from '@/lib/i18n';
@@ -69,9 +71,15 @@ export default function Chubbuck() {
     setFileName(f.name);
     setBusy('parse');
     try {
-      // The script is read in the browser, by code: no server and no AI. The readers are loaded only now.
+      // The file is read in the browser (the readers are loaded only now). A language model then says, line
+      // by line, who speaks and what is a stage direction, as in script learning; the speeches are built from
+      // the original text, with directions in ( ). If that is not available or fails, code alone does the job.
       const [{ readScript }, { parseScript }] = await Promise.all([import('@/lib/script/read'), import('@/lib/script/parse')]);
-      const parsed = parseScript(await readScript(await f.arrayBuffer(), f.name));
+      const raw = await readScript(await f.arrayBuffer(), f.name);
+      const parsed: ParsedScript = await api<LearnParsed>('/learn/parse', { method: 'POST', body: JSON.stringify({ lines: raw }) }).then(
+        (p) => ({ title: p.title, author: p.author, recognized: true, speeches: p.lines }),
+        () => parseScript(raw)
+      );
       setRecognized(parsed.recognized);
       setDraftState(draftFromParsed(parsed));
       setView('check');
@@ -137,7 +145,7 @@ export default function Chubbuck() {
         {wizard && <Stepper steps={[t('stepUpload'), t('stepCheck'), t('stepDownload')]} current={view === 'upload' ? 0 : view === 'check' ? 1 : 2} />}
         {error && <p className="card border-red-400/50 p-4 text-red-300" dir="auto" role="alert">{error}</p>}
 
-        {busy === 'parse' && <ProgressCard title={t('analyzing')} hint={fileName} estimateMs={4000} />}
+        {busy === 'parse' && <ProgressCard title={t('analyzing')} hint={fileName} estimateMs={9000} />}
         {busy === 'save' && <ProgressCard title={t('creatingTable')} estimateMs={3000} />}
         {busy === 'open' && <Status />}
 

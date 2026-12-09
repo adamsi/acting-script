@@ -48,6 +48,13 @@ edit lines, re-record a line or all lines, open the original file.
 Hebrew pronunciation of a line can be fixed by hand in Settings: write a phonetic spelling or
 `/IPA/` in the line's pronunciation field and re-record.
 
+## Chubbuck worksheet: who says what
+
+The worksheet tool splits the uploaded script into speeches the same way script learning does: the
+language model labels each line, the speeches are built from the original text, and stage directions
+and narration are put in `(parentheses)`. Without the model (no key, a failure, or the monthly limit)
+the code-only parser is used, as before.
+
 ## Character arc (ניתוח מהלך של דמות)
 
 The actor adds one or more script files (a film, a play, or the episodes of a series) and writes the
