@@ -9,7 +9,8 @@ const ITEMS: { title: string; note?: string; href: string }[] = [
   { title: 'קבוצות התרגול', href: 'https://pay.sumit.co.il/j66zmx/kpduvr/' },
   { title: 'קבוצת המבוא לשיטת צ׳בק', href: 'https://pay.sumit.co.il/j66zmx/kr7mx6/' },
   { title: 'שיעור פרטי', href: 'https://pay.sumit.co.il/j66zmx/q5ov1s/q5ov1t/payment/' },
-  { title: 'שכירות סטודיו', note: 'לפי שעה', href: 'https://pay.sumit.co.il/j66zmx/q5ov1s/q5ov1t/payment/' },
+  { title: 'סדנת תסריטאות', href: 'https://pay.sumit.co.il/j66zmx/13ihw9w/' },
+  { title: 'שכירות סטודיו', note: 'לפי שעה', href: 'https://pay.sumit.co.il/j66zmx/rwju15/looaht/payment/' },
 ];
 
 const BANK: { label: string; value: string }[] = [
