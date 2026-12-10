@@ -159,6 +159,21 @@ create table if not exists meeting_slots (
 );
 alter table meeting_categories add column if not exists minutes int not null default 45;
 create index if not exists meeting_slots_day_idx on meeting_slots(day, start_min);
+create table if not exists agreements (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null,
+  year int not null,
+  name text not null,
+  id_number text not null,
+  phone text not null,
+  address text not null default '',
+  email text not null,
+  signature text not null,
+  text text not null,
+  signed_at timestamptz not null default now()
+);
+create index if not exists agreements_user_idx on agreements(user_id, year);
+create index if not exists agreements_year_idx on agreements(year, signed_at desc);
 create index if not exists lines_script_idx on lines(script_id, idx);
 create index if not exists characters_script_idx on characters(script_id, idx);
 `;

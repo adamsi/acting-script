@@ -45,6 +45,8 @@ export async function apiBlob(path: string, init?: RequestInit): Promise<Blob> {
 export interface AppConfig {
   aiVoices: boolean;
   admin: boolean;
+  /** the participation agreement (null when it could not be checked) */
+  agreement?: import('./agreement-text').AgreementStatus | null;
 }
 /** The last answer, kept for the session and (per account) on the device, so it is there at once on the next load. */
 let lastConfig: { userId: string; config: AppConfig } | null = null;
@@ -60,7 +62,7 @@ export function useConfig(): AppConfig | null {
     else {
       try {
         const saved = JSON.parse(localStorage.getItem(configKey(userId)) || 'null');
-        if (saved && typeof saved.admin === 'boolean' && typeof saved.aiVoices === 'boolean') setConfig({ aiVoices: saved.aiVoices, admin: saved.admin });
+        if (saved && typeof saved.admin === 'boolean' && typeof saved.aiVoices === 'boolean') setConfig({ aiVoices: saved.aiVoices, admin: saved.admin, agreement: saved.agreement ?? null });
       } catch {}
     }
     let current = true;

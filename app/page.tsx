@@ -37,7 +37,23 @@ const TOOLS: Tool[] = [
         <path d="M6 41c3-3 5 1 8-1s4-4 7-2 5 2 8 1" />
       </svg>
     ),
+  },  {
+    id: 'agreement',
+    href: '/agreement',
+    title: 'toolAgreement',
+    desc: 'toolAgreementDesc',
+    tint: 'bg-brand/15 text-brand',
+    icon: (
+      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+        {/* a page with a signature */}
+        <path d="M12 5h18l8 8v30H12z" />
+        <path d="M30 5v8h8" />
+        <path d="M17 18h14M17 24h14M17 30h8" />
+        <path d="M16 38c2-2 3 1 5-1s3-3 5-1 3 1 5 0" />
+      </svg>
+    ),
   },
+
   {
     id: 'learn',
     href: '/learn',
