@@ -24,51 +24,6 @@ interface Tool {
 /** The tools on the main screen, in their default order (the first is on the right in Hebrew). */
 const TOOLS: Tool[] = [
   {
-    id: 'studio',
-    href: '/studio',
-    title: 'toolStudio',
-    desc: 'toolStudioDesc',
-    tint: 'bg-brand/15 text-brand',
-    icon: (
-      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
-        {/* a key and a signature line */}
-        <circle cx="15" cy="17" r="7" />
-        <path d="M21 20l16 16M31 30l4-4M35 34l3-3" />
-        <path d="M6 41c3-3 5 1 8-1s4-4 7-2 5 2 8 1" />
-      </svg>
-    ),
-  },  {
-    id: 'agreement',
-    href: '/agreement',
-    title: 'toolAgreement',
-    desc: 'toolAgreementDesc',
-    tint: 'bg-brand/15 text-brand',
-    icon: (
-      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
-        {/* a page with a signature */}
-        <path d="M12 5h18l8 8v30H12z" />
-        <path d="M30 5v8h8" />
-        <path d="M17 18h14M17 24h14M17 30h8" />
-        <path d="M16 38c2-2 3 1 5-1s3-3 5-1 3 1 5 0" />
-      </svg>
-    ),
-  },
-  {
-    id: 'payments',
-    href: '/payments',
-    title: 'toolPayments',
-    desc: 'toolPaymentsDesc',
-    tint: 'bg-mine/15 text-mine',
-    icon: (
-      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
-        {/* a credit card */}
-        <rect x="5" y="11" width="38" height="26" rx="4" />
-        <path d="M5 19h38M11 30h8M25 30h4" />
-      </svg>
-    ),
-  },
-
-  {
     id: 'learn',
     href: '/learn',
     title: 'toolLearn',
@@ -144,7 +99,8 @@ const TOOLS: Tool[] = [
         <path d="M15 27h5M24 27h5M15 34h5" />
       </svg>
     ),
-  },  {
+  },
+  {
     id: 'meetings',
     href: '/meetings',
     title: 'toolMeetings',
@@ -160,7 +116,6 @@ const TOOLS: Tool[] = [
       </svg>
     ),
   },
-
   {
     id: 'scenes',
     href: '/scenes',
@@ -210,6 +165,21 @@ const TOOLS: Tool[] = [
     ),
   },
   {
+    id: 'studio',
+    href: '/studio',
+    title: 'toolStudio',
+    desc: 'toolStudioDesc',
+    tint: 'bg-brand/15 text-brand',
+    icon: (
+      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+        {/* a key and a signature line */}
+        <circle cx="15" cy="17" r="7" />
+        <path d="M21 20l16 16M31 30l4-4M35 34l3-3" />
+        <path d="M6 41c3-3 5 1 8-1s4-4 7-2 5 2 8 1" />
+      </svg>
+    ),
+  },
+  {
     id: 'certificates',
     href: '/certificates',
     admin: true,
@@ -242,6 +212,36 @@ const TOOLS: Tool[] = [
           <circle cx="33" cy="21" r="3.5" />
           <path d="M9 33c1-4 4-6 6-6s5 2 6 6M17 33c1-5 4-7 7-7s6 2 7 7M27 33c1-4 4-6 6-6s5 2 6 6" />
         </svg>
+    ),
+  },
+  {
+    id: 'payments',
+    href: '/payments',
+    title: 'toolPayments',
+    desc: 'toolPaymentsDesc',
+    tint: 'bg-mine/15 text-mine',
+    icon: (
+      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+        {/* a credit card */}
+        <rect x="5" y="11" width="38" height="26" rx="4" />
+        <path d="M5 19h38M11 30h8M25 30h4" />
+      </svg>
+    ),
+  },
+  {
+    id: 'agreement',
+    href: '/agreement',
+    title: 'toolAgreement',
+    desc: 'toolAgreementDesc',
+    tint: 'bg-brand/15 text-brand',
+    icon: (
+      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+        {/* a page with a signature */}
+        <path d="M12 5h18l8 8v30H12z" />
+        <path d="M30 5v8h8" />
+        <path d="M17 18h14M17 24h14M17 30h8" />
+        <path d="M16 38c2-2 3 1 5-1s3-3 5-1 3 1 5 0" />
+      </svg>
     ),
   },
 ];
