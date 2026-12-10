@@ -237,6 +237,8 @@ const dict = {
   arrangeEarlier: ['להזיז קדימה', 'Move earlier'],
   arrangeLater: ['להזיז אחורה', 'Move later'],
   arrangeReset: ['חזרה לסדר המקורי', 'Back to the original order'],
+  toolMeetings: ['פגישות אישיות', 'Personal meetings'],
+  toolMeetingsDesc: ['קביעת פגישה אישית עם המורה במועדים הפנויים', 'Book a personal meeting with the teacher at a free time'],
   toolScenes: ['מאגר סצינות', 'Scene library'],
   toolScenesDesc: ['סצינות מוכנות לעבודה, והכנת סצינה בפורמט צ׳בק – גם מתמונה, מ-PDF ומשפה זרה, עם תרגום לעברית', 'Scenes ready to work on, and formatting a scene the Chubbuck way – also from a photo, a PDF or another language, translated into Hebrew'],
   scenesDrive: ['המאגר נמצא ב-Google Drive', 'The library is on Google Drive'],

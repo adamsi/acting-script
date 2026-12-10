@@ -114,7 +114,23 @@ const TOOLS: Tool[] = [
         <path d="M15 27h5M24 27h5M15 34h5" />
       </svg>
     ),
+  },  {
+    id: 'meetings',
+    href: '/meetings',
+    title: 'toolMeetings',
+    desc: 'toolMeetingsDesc',
+    tint: 'bg-brand/15 text-brand',
+    icon: (
+      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+        {/* two chairs facing each other, and a clock */}
+        <circle cx="34" cy="13" r="7" />
+        <path d="M34 9v4l3 2" />
+        <path d="M8 22v18M8 32h10v8M18 26v6" />
+        <path d="M40 30v10M40 34H30v6M30 28v6" />
+      </svg>
+    ),
   },
+
   {
     id: 'scenes',
     href: '/scenes',

@@ -2,6 +2,7 @@ import { clerkClient } from '@clerk/nextjs/server';
 import { db } from './db';
 import { HttpError } from './errors';
 import { isAdmin } from './plan';
+import { meetingBlocks } from './meetings-core';
 import { addDays, clash, clock, dateOf, isDay, slotProblem, type Rehearsal, type Slot } from './rehearsal-core';
 
 type Row = { id: string; user_id: string; user_name: string; title: string; day: string; start_min: number; end_min: number; weekly: boolean; until: string | null; skipped: string[] };
@@ -9,7 +10,7 @@ type Row = { id: string; user_id: string; user_name: string; title: string; day:
 const slotOf = (r: Row): Slot => ({ day: r.day, start: r.start_min, end: r.end_min, weekly: r.weekly, until: r.until, skipped: r.skipped ?? [] });
 
 /** The name shown on a booking: the account's name, or the start of its email address. */
-async function nameOf(userId: string): Promise<string> {
+export async function nameOf(userId: string): Promise<string> {
   try {
     return displayName(await (await clerkClient()).users.getUser(userId));
   } catch (e) {
@@ -44,6 +45,14 @@ async function profilesOf(userIds: string[]): Promise<Map<string, Profile>> {
   return profiles;
 }
 
+/** The personal meetings between the two days, as blocks of the studio's time (they show in the diary and keep the studio taken). */
+async function meetingTime(sql: Awaited<ReturnType<typeof db>>, from: string, to: string | null) {
+  const rows = to
+    ? await sql`select day, start_min, minutes, booked_by from meeting_slots where day >= ${from} and day <= ${to}`
+    : await sql`select day, start_min, minutes, booked_by from meeting_slots where day >= ${from}`;
+  return meetingBlocks(rows.map((r) => ({ day: r.day as string, start: r.start_min as number, minutes: r.minutes as number, booked: !!r.booked_by })));
+}
+
 /** Every rehearsal that falls, or may fall, between the two days. */
 export async function listRehearsals(userId: string, from: string, to: string): Promise<Rehearsal[]> {
   if (!isDay(from) || !isDay(to)) throw new HttpError(400, 'bad_range', 'Bad dates.');
@@ -54,7 +63,22 @@ export async function listRehearsals(userId: string, from: string, to: string): 
     order by day, start_min`) as unknown as Row[];
   const admin = rows.some((r) => r.user_id !== userId) && (await isAdmin(userId));
   const who = await profilesOf(rows.map((r) => r.user_id));
-  return rows.map((r) => ({ id: r.id, user_name: who.get(r.user_id)?.name || r.user_name, user_image: who.get(r.user_id)?.image ?? '', title: r.title, ...slotOf(r), mine: r.user_id === userId, can_edit: r.user_id === userId || admin }));
+  const rehearsals: Rehearsal[] = rows.map((r) => ({ id: r.id, user_name: who.get(r.user_id)?.name || r.user_name, user_image: who.get(r.user_id)?.image ?? '', title: r.title, ...slotOf(r), mine: r.user_id === userId, can_edit: r.user_id === userId || admin }));
+  const meetings: Rehearsal[] = (await meetingTime(sql, from, to)).map((b) => ({
+    id: `meetings-${b.day}-${b.start}`,
+    user_name: 'פגישות אישיות',
+    user_image: '',
+    title: `${b.total} פגישות, ${b.booked} תפוסות`,
+    day: b.day,
+    start: b.start,
+    end: b.end,
+    weekly: false,
+    until: null,
+    skipped: [],
+    mine: false,
+    can_edit: false,
+  }));
+  return [...rehearsals, ...meetings].sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start);
 }
 
 /** Reads a booking sent by the calendar. Throws when something is missing or impossible. */
@@ -103,6 +127,10 @@ export async function saveRehearsal(userId: string, id: string | null, body: Rec
       if (!day) continue;
       const by = (await profilesOf([o.user_id])).get(o.user_id)?.name || o.user_name;
       throw new HttpError(409, 'taken', `The studio is already booked on ${label(day)}, ${clock(o.start_min)}–${clock(o.end_min)}${by ? ` (${by})` : ''}.`, { day, start: o.start_min, end: o.end_min, by });
+    }
+    for (const m of await meetingTime(tx as unknown as Awaited<ReturnType<typeof db>>, s.day, s.weekly ? s.until : s.day)) {
+      const day = clash({ ...s, skipped }, { day: m.day, start: m.start, end: m.end, weekly: false, until: null, skipped: [] });
+      if (day) throw new HttpError(409, 'taken', `The studio is taken by personal meetings on ${label(day)}, ${clock(m.start)}–${clock(m.end)}.`, { day, start: m.start, end: m.end, by: 'פגישות אישיות' });
     }
     if (id) {
       await tx`update rehearsals set title = ${s.title}, day = ${s.day}, start_min = ${s.start}, end_min = ${s.end},

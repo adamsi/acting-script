@@ -138,6 +138,27 @@ create table if not exists class_entries (
   created_at timestamptz not null default now()
 );
 create index if not exists class_entries_class_idx on class_entries(class_id, created_at);
+create table if not exists meeting_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  description text not null default '',
+  created_at timestamptz not null default now()
+);
+create table if not exists meeting_slots (
+  id uuid primary key default gen_random_uuid(),
+  day text not null,
+  start_min int not null,
+  minutes int not null,
+  category_id uuid references meeting_categories(id) on delete set null,
+  booked_by text,
+  booked_name text not null default '',
+  booked_category_id uuid references meeting_categories(id) on delete set null,
+  note text not null default '',
+  booked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table meeting_categories add column if not exists minutes int not null default 45;
+create index if not exists meeting_slots_day_idx on meeting_slots(day, start_min);
 create index if not exists lines_script_idx on lines(script_id, idx);
 create index if not exists characters_script_idx on characters(script_id, idx);
 `;
