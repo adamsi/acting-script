@@ -30,6 +30,8 @@ export interface SlotPlan {
   start: number;
   /** the last meeting ends by */
   end: number;
+  /** instead of an end time: this many meetings (0 or missing: fill until `end`) */
+  count?: number;
   minutes: number;
   /** a break after every this many meetings; 0: no breaks */
   breakEvery: number;
@@ -41,14 +43,23 @@ export const MAX_SLOTS_PER_DAY = 40;
 /** The start times of the meetings of one day: meetings back to back, with a break after every `breakEvery` meetings. */
 export function planSlots(p: SlotPlan): number[] {
   const out: number[] = [];
-  if (!(p.minutes >= 5) || !(p.end > p.start)) return out;
+  const count = Math.min(p.count ?? 0, MAX_SLOTS_PER_DAY);
+  const end = count > 0 ? 24 * 60 : p.end;
+  if (!(p.minutes >= 5) || !(end > p.start)) return out;
   let t = p.start;
-  while (t + p.minutes <= p.end && out.length < MAX_SLOTS_PER_DAY) {
+  while (t + p.minutes <= end && out.length < (count || MAX_SLOTS_PER_DAY)) {
     out.push(t);
     t += p.minutes;
     if (p.breakEvery > 0 && p.breakMinutes > 0 && out.length % p.breakEvery === 0) t += p.breakMinutes;
   }
   return out;
+}
+
+/** How long `count` meetings take from the first start to the last end, breaks included. */
+export function planSpan(p: { count: number; minutes: number; breakEvery: number; breakMinutes: number }): number {
+  if (p.count <= 0) return 0;
+  const breaks = p.breakEvery > 0 && p.breakMinutes > 0 ? Math.floor((p.count - 1) / p.breakEvery) : 0;
+  return p.count * p.minutes + breaks * p.breakMinutes;
 }
 
 /** The day and the minute now on the studio's clock. */

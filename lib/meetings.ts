@@ -101,13 +101,16 @@ export async function openSlots(userId: string, body: Record<string, unknown>): 
   const plan = {
     start: Math.round(Number(body.start)),
     end: Math.round(Number(body.end)),
+    count: Math.max(0, Math.round(Number(body.count ?? 0))) || 0,
     minutes: lengthOf(body.minutes),
     breakEvery: Math.max(0, Math.round(Number(body.breakEvery ?? 0))),
     breakMinutes: Math.max(0, Math.round(Number(body.breakMinutes ?? 0))),
   };
   if (!isDay(day)) throw new HttpError(400, 'bad_date', 'Choose a day.');
   if (!(weeks >= 1 && weeks <= 12)) throw new HttpError(400, 'bad_weeks', 'Repeat for 1 to 12 weeks.');
-  if (!(plan.start >= 0 && plan.end <= 1440 && plan.end > plan.start)) throw new HttpError(400, 'bad_time', 'The end has to be after the start.');
+  if (!(plan.start >= 0 && plan.start < 1440)) throw new HttpError(400, 'bad_time', 'Choose a start time.');
+  if (plan.count > MAX_SLOTS_PER_DAY) throw new HttpError(400, 'bad_count', `Up to ${MAX_SLOTS_PER_DAY} meetings a day.`);
+  if (!plan.count && !(plan.end <= 1440 && plan.end > plan.start)) throw new HttpError(400, 'bad_time', 'The end has to be after the start.');
   if (plan.breakMinutes > 240 || plan.breakEvery > MAX_SLOTS_PER_DAY) throw new HttpError(400, 'bad_break', 'Check the breaks.');
   const starts = planSlots(plan);
   if (!starts.length) throw new HttpError(400, 'no_slots', 'No meeting fits between these times.');

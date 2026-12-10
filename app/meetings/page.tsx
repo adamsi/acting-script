@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/client';
 import { errorText, useI18n } from '@/lib/i18n';
-import { planSlots, type MeetingCategory, type MeetingSlot } from '@/lib/meetings-core';
+import { planSlots, planSpan, type MeetingCategory, type MeetingSlot } from '@/lib/meetings-core';
 import { clock, dateOf, minutes as toMinutes, today } from '@/lib/rehearsal-core';
 import { Page, Status, TopBar } from '@/components/ui';
 
@@ -32,8 +32,13 @@ const L = {
   open: ['פתיחת מועדים', 'Open times'],
   forCategory: ['סוג הפגישה', 'Kind of meeting'],
   day: ['יום', 'Day'],
-  from: ['משעה', 'From'],
-  to: ['עד שעה', 'Until'],
+  from: ['שעת התחלה', 'Start time'],
+  to: ['שעת סיום', 'End time'],
+  byStart: ['לפי שעת התחלה', 'By start time'],
+  byEnd: ['לפי שעת סיום', 'By end time'],
+  count: ['מספר פגישות במועד', 'Number of meetings'],
+  startsEnds: ['מתחיל ב-{start} ומסתיים ב-{end}', 'Starts at {start}, ends at {end}'],
+  badTimes: ['הפגישות לא נכנסות ביום הזה. בדקו את השעה ואת מספר הפגישות.', 'The meetings do not fit in the day. Check the time and the number of meetings.'],
   length: ['אורך כל פגישה (דקות)', 'Each meeting (minutes)'],
   breakEvery: ['הפסקה אחרי כל כמה פגישות', 'A break after every … meetings'],
   breakEveryNone: ['בלי הפסקות', 'No breaks'],
@@ -269,6 +274,8 @@ function Manage({ data, reload }: { data: Data; reload: () => void }) {
   const [day, setDay] = useState(() => today());
   const [from, setFrom] = useState('10:00');
   const [to, setTo] = useState('14:00');
+  const [mode, setMode] = useState<'start' | 'end'>('start');
+  const [count, setCount] = useState('4');
   const [length, setLength] = useState('45');
   const [breakEvery, setBreakEvery] = useState('0');
   const [breakMinutes, setBreakMinutes] = useState('15');
@@ -278,10 +285,16 @@ function Manage({ data, reload }: { data: Data; reload: () => void }) {
   const [done, setDone] = useState('');
   const name = (id: string | null) => data.categories.find((c) => c.id === id)?.name ?? '';
 
+  // the number of meetings, their length and the breaks fix how long the session is: from its start time, or back from its end time
+  const n = Number(count) || 0;
+  const shape = { count: n, minutes: Number(length), breakEvery: Number(breakEvery), breakMinutes: Number(breakMinutes) };
+  const start = mode === 'start' ? toMinutes(from) : toMinutes(to) - planSpan(shape);
   const plan = useMemo(
-    () => planSlots({ start: toMinutes(from), end: toMinutes(to), minutes: Number(length), breakEvery: Number(breakEvery), breakMinutes: Number(breakMinutes) }),
-    [from, to, length, breakEvery, breakMinutes]
+    () => (start >= 0 && n > 0 ? planSlots({ ...shape, start, end: 0 }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [start, n, length, breakEvery, breakMinutes]
   );
+  const fits = plan.length === n && (mode === 'start' || plan[plan.length - 1] + Number(length) === toMinutes(to));
   const total = plan.length * Number(weeks);
 
   async function addCategory() {
@@ -302,7 +315,7 @@ function Manage({ data, reload }: { data: Data; reload: () => void }) {
     try {
       const r = await api<{ created: number; skipped: number }>('/meetings/slots', {
         method: 'POST',
-        body: JSON.stringify({ categoryId: category || null, day, start: toMinutes(from), end: toMinutes(to), minutes: Number(length), breakEvery: Number(breakEvery), breakMinutes: Number(breakMinutes), weeks: Number(weeks) }),
+        body: JSON.stringify({ categoryId: category || null, day, start, end: 0, count: n, minutes: Number(length), breakEvery: Number(breakEvery), breakMinutes: Number(breakMinutes), weeks: Number(weeks) }),
       });
       setDone(l('opened', { created: r.created }) + (r.skipped ? l('skipped', { skipped: r.skipped }) : ''));
       reload();
@@ -370,14 +383,28 @@ function Manage({ data, reload }: { data: Data; reload: () => void }) {
           <span className="font-semibold">{l('day')}</span>
           <input className="field" type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />
         </label>
+        <div className="flex rounded-xl border border-line p-1" role="group">
+          {(['start', 'end'] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`min-h-10 flex-1 rounded-lg px-2 font-semibold ${mode === m ? 'bg-brand text-white dark:text-[#1a0008]' : 'text-dim'}`}>
+              {l(m === 'start' ? 'byStart' : 'byEnd')}
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3">
+          {mode === 'start' ? (
+            <label className="flex flex-col gap-1.5">
+              <span className="font-semibold">{l('from')}</span>
+              <input className="field" type="time" step={300} value={from} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+          ) : (
+            <label className="flex flex-col gap-1.5">
+              <span className="font-semibold">{l('to')}</span>
+              <input className="field" type="time" step={300} value={to} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          )}
           <label className="flex flex-col gap-1.5">
-            <span className="font-semibold">{l('from')}</span>
-            <input className="field" type="time" step={300} value={from} onChange={(e) => setFrom(e.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="font-semibold">{l('to')}</span>
-            <input className="field" type="time" step={300} value={to} onChange={(e) => setTo(e.target.value)} />
+            <span className="font-semibold">{l('count')}</span>
+            <input className="field" inputMode="numeric" dir="ltr" maxLength={2} value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, ''))} />
           </label>
         </div>
         <label className="flex flex-col gap-1.5">
@@ -413,8 +440,10 @@ function Manage({ data, reload }: { data: Data; reload: () => void }) {
             ))}
           </select>
         </label>
-        {plan.length > 0 && (
+        {n > 0 && !fits && <p className="text-red-300">{l('badTimes')}</p>}
+        {fits && (
           <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">{l('startsEnds', { start: clock(plan[0]), end: clock(plan[plan.length - 1] + Number(length)) })}</span>
             <span className="text-dim">{l('preview', { n: plan.length })}</span>
             <div className="flex flex-wrap gap-1.5">
               {plan.map((s) => (
@@ -435,7 +464,7 @@ function Manage({ data, reload }: { data: Data; reload: () => void }) {
             {done}
           </p>
         )}
-        <button className="btn btn-primary" disabled={busy || !plan.length || (data.categories.length > 0 && !category)} onClick={open}>
+        <button className="btn btn-primary" disabled={busy || !fits || (data.categories.length > 0 && !category)} onClick={open}>
           {l('openButton', { n: total })}
         </button>
         <p className="text-sm text-dim">{l('inDiary')}</p>
