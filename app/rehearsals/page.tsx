@@ -332,7 +332,7 @@ export default function Rehearsals() {
                       key={r.id}
                       className={`absolute inset-x-0.5 overflow-hidden rounded-lg py-1 text-start leading-tight sm:inset-x-1 sm:px-2 sm:text-xs ${
                         compact ? 'px-0.5 text-[0.68rem]' : 'px-2.5 text-[0.82rem]'
-                      } ${r.mine ? 'bg-mine text-[#1a1300]' : 'border-s-[3px] border-other bg-other-tint text-ink'}`}
+                      } ${r.mine ? 'bg-mine text-[#1a1300]' : r.id.startsWith('meeting-') ? 'border-s-[3px] border-brand bg-brand/10 text-ink' : 'border-s-[3px] border-other bg-other-tint text-ink'}`}
                       aria-label={`${name}, ${span(r)}${r.title ? `, ${r.title}` : ''}`}
                       style={{ top: 12 + ((from - FIRST_HOUR * 60) / 60) * HOUR_PX + 1, height }}
                       data-event={r.id}

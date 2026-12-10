@@ -14,7 +14,8 @@ const L = {
   cancel: ['ביטול הפגישה', 'Cancel the meeting'],
   confirmCancel: ['לבטל את הפגישה?', 'Cancel this meeting?'],
   minutesShort: ['{n} דק׳', '{n} min'],
-  free: ['מועדים פנויים', 'Free times'],
+  free: ['לוח הפגישות', 'The schedule'],
+  takenBy: ['תפוס', 'Taken'],
   noFree: ['אין כרגע מועדים פנויים. כדאי לבדוק שוב בהמשך.', 'No free times right now. Check again later.'],
   note: ['הערה (לא חובה): על מה תרצו לעבוד?', 'A note (optional): what would you like to work on?'],
   book: ['קביעת הפגישה', 'Book this meeting'],
@@ -97,7 +98,7 @@ function Book({ data, reload }: { data: Data; reload: () => void }) {
   const [done, setDone] = useState('');
   const category = (id: string | null) => data.categories.find((c) => c.id === id);
   const mine = data.slots.filter((s) => s.mine);
-  const free = data.slots.filter((s) => !s.booked);
+  const others = data.slots.filter((s) => !s.mine);
 
   async function book(id: string) {
     setBusy(true);
@@ -156,13 +157,28 @@ function Book({ data, reload }: { data: Data; reload: () => void }) {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-heading text-xl font-bold">{l('free')}</h2>
-        {free.length === 0 && <p className="text-dim">{l('noFree')}</p>}
-        {byDay(free).map(([day, slots]) => (
+        {!others.some((s) => !s.booked) && <p className="text-dim">{l('noFree')}</p>}
+        {byDay(others).map(([day, slots]) => (
           <div key={day} className="flex flex-col gap-2">
             <span className="font-semibold">{dayLabel(day)}</span>
             <div className="flex flex-col gap-2">
               {slots.map((s) => {
                 const c = category(s.categoryId);
+                if (s.booked)
+                  return (
+                    <div key={s.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card2 p-3">
+                      <span className="flex min-w-0 flex-col">
+                        <span className="font-bold">{s.bookedName}</span>
+                        <span className="text-sm text-dim">
+                          {l('takenBy')}
+                          {c ? ` · ${c.name}` : ''}
+                        </span>
+                      </span>
+                      <span dir="ltr" className="shrink-0 text-lg text-dim">
+                        {span(s)}
+                      </span>
+                    </div>
+                  );
                 return (
                   <div key={s.id} className="flex flex-col gap-2">
                     <button

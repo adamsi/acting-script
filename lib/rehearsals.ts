@@ -64,18 +64,24 @@ export async function listRehearsals(userId: string, from: string, to: string): 
   const admin = rows.some((r) => r.user_id !== userId) && (await isAdmin(userId));
   const who = await profilesOf(rows.map((r) => r.user_id));
   const rehearsals: Rehearsal[] = rows.map((r) => ({ id: r.id, user_name: who.get(r.user_id)?.name || r.user_name, user_image: who.get(r.user_id)?.image ?? '', title: r.title, ...slotOf(r), mine: r.user_id === userId, can_edit: r.user_id === userId || admin }));
-  const meetings: Rehearsal[] = (await meetingTime(sql, from, to)).map((b) => ({
-    id: `meetings-${b.day}-${b.start}`,
-    user_name: 'פגישות אישיות',
-    user_image: '',
-    title: `${b.total} פגישות, ${b.booked} תפוסות`,
-    day: b.day,
-    start: b.start,
-    end: b.end,
+  // each personal meeting on its own, with the name of the student who booked it
+  const slots = await sql`
+    select m.id, m.day, m.start_min, m.minutes, m.booked_by, m.booked_name, c.name as category
+    from meeting_slots m left join meeting_categories c on c.id = m.category_id
+    where m.day >= ${from} and m.day <= ${to} order by m.day, m.start_min`;
+  const students = await profilesOf(slots.map((m) => m.booked_by as string).filter(Boolean));
+  const meetings: Rehearsal[] = slots.map((m) => ({
+    id: `meeting-${m.id}`,
+    user_name: m.booked_by ? students.get(m.booked_by)?.name || m.booked_name : 'פגישה אישית – פנוי',
+    user_image: m.booked_by ? students.get(m.booked_by)?.image ?? '' : '',
+    title: m.category ? `פגישה אישית · ${m.category}` : 'פגישה אישית',
+    day: m.day,
+    start: m.start_min,
+    end: m.start_min + m.minutes,
     weekly: false,
     until: null,
     skipped: [],
-    mine: false,
+    mine: m.booked_by === userId,
     can_edit: false,
   }));
   return [...rehearsals, ...meetings].sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start);

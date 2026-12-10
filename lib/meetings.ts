@@ -19,7 +19,7 @@ async function adminOnly(userId: string) {
 
 type Row = { id: string; day: string; start_min: number; minutes: number; category_id: string | null; booked_by: string | null; booked_name: string; booked_category_id: string | null; note: string };
 
-/** Categories, and the upcoming meetings: admins see them all with names; students see the free ones and their own. */
+/** Categories, and the upcoming meetings with who booked each (everyone sees the names; a booking's note only the admins and its student). */
 export async function meetingsFor(userId: string): Promise<{ admin: boolean; categories: MeetingCategory[]; slots: MeetingSlot[] }> {
   const admin = await isAdmin(userId);
   const sql = await db();
@@ -33,7 +33,6 @@ export async function meetingsFor(userId: string): Promise<{ admin: boolean; cat
     order by day, start_min`) as unknown as Row[];
   const slots = rows
     .filter((r) => upcoming({ day: r.day, start: r.start_min }, now))
-    .filter((r) => admin || !r.booked_by || r.booked_by === userId)
     .map((r) => {
       const mine = r.booked_by === userId;
       const show = admin || mine;
@@ -44,8 +43,8 @@ export async function meetingsFor(userId: string): Promise<{ admin: boolean; cat
         minutes: r.minutes,
         categoryId: r.category_id,
         booked: !!r.booked_by,
-        bookedName: show ? r.booked_name : '',
-        bookedCategoryId: show ? r.booked_category_id : null,
+        bookedName: r.booked_name,
+        bookedCategoryId: r.booked_category_id,
         note: show ? r.note : '',
         mine,
       };
