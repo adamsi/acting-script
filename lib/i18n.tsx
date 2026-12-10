@@ -241,6 +241,8 @@ const dict = {
   toolMeetingsDesc: ['קביעת פגישה אישית עם המורה במועדים הפנויים', 'Book a personal meeting with the teacher at a free time'],
   toolAgreement: ['הסכם השתתפות', 'Participation agreement'],
   toolAgreementDesc: ['חתימה שנתית על הסכם ההשתתפות בסדנה', 'Signing the workshop participation agreement, once a year'],
+  toolPayments: ['תשלומים', 'Payments'],
+  toolPaymentsDesc: ['תשלום על סדנאות, שיעורים ושכירות סטודיו, או העברה בנקאית', 'Pay for workshops, lessons and studio rent, or by bank transfer'],
   agrSignNow: ['לחתימה על ההסכם', 'Sign the agreement'],
   agrDaysLeft: ['נותרו {n} ימים לחתום על הסכם ההשתתפות. אחר כך לא תוכלו לקבוע חזרות בסטודיו עד החתימה.', '{n} days left to sign the participation agreement. After that you cannot book rehearsals in the studio until you sign.'],
   agrDaysLeftOne: ['נותר יום אחד לחתום על הסכם ההשתתפות. אחר כך לא תוכלו לקבוע חזרות בסטודיו עד החתימה.', 'One day left to sign the participation agreement. After that you cannot book rehearsals in the studio until you sign.'],

@@ -53,6 +53,20 @@ const TOOLS: Tool[] = [
       </svg>
     ),
   },
+  {
+    id: 'payments',
+    href: '/payments',
+    title: 'toolPayments',
+    desc: 'toolPaymentsDesc',
+    tint: 'bg-mine/15 text-mine',
+    icon: (
+      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+        {/* a credit card */}
+        <rect x="5" y="11" width="38" height="26" rx="4" />
+        <path d="M5 19h38M11 30h8M25 30h4" />
+      </svg>
+    ),
+  },
 
   {
     id: 'learn',
