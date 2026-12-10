@@ -111,7 +111,7 @@ function Report() {
                 )}
               </span>
               <span className={`rounded-full px-3 py-0.5 text-sm font-semibold ${u.blocked ? 'bg-red-400/15 text-red-300' : 'bg-orange-400/15 text-orange-300'}`}>
-                {u.blocked ? 'חסום' : `עד ${dateOnly(u.deadline)}`}
+                {u.blocked ? 'חסום לחזרות' : `עד ${dateOnly(u.deadline)}`}
               </span>
             </li>
           ))}
@@ -178,7 +178,7 @@ export default function Agreement() {
     }
   }
 
-  const bar = <TopBar title={t('toolAgreement')} back={config?.agreement?.blocked ? undefined : '/'} />;
+  const bar = <TopBar title={t('toolAgreement')} back="/" />;
   if (!data) return <>{bar}<Status error={loadError || undefined} onRetry={load} /></>;
   const year = israelYear();
 
@@ -229,8 +229,8 @@ export default function Agreement() {
           <>
             <p className={`card p-4 font-semibold ${data.status.blocked ? 'border-red-400/50 text-red-300' : 'border-brand/40'}`}>
               {data.status.blocked
-                ? 'הגישה לאפליקציה חסומה עד לחתימה על ההסכם.'
-                : `יש לחתום על ההסכם עד ${dateOnly(data.status.deadline)}. אחרי התאריך הזה הגישה לאפליקציה תיחסם עד החתימה.`}{' '}
+                ? 'קביעת חזרות בסטודיו חסומה עד לחתימה על ההסכם.'
+                : `יש לחתום על ההסכם עד ${dateOnly(data.status.deadline)}. אחרי התאריך הזה לא תוכלו לקבוע חזרות בסטודיו עד החתימה.`}{' '}
               ההסכם נחתם פעם בשנה (לשנת {year}).
             </p>
             <div className="card p-5">

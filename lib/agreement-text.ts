@@ -85,20 +85,20 @@ export const agreementText = () => [AGREEMENT_TITLE, ...AGREEMENT.flatMap((s) =>
 /** When signing in the app began: accounts that joined before it have a week from then. */
 export const AGREEMENT_LAUNCH = new Date('2026-12-10T00:00:00+02:00');
 
-/** Days a new account (and everyone, each January) has to sign before the app is blocked. */
+/** Days a new account (and everyone, each January) has to sign before booking rehearsals is locked. */
 export const GRACE_DAYS = 7;
 
 export interface AgreementStatus {
   /** signed for this calendar year */
   signed: boolean;
-  /** when the app is blocked if not signed (ISO) */
+  /** when booking rehearsals is locked if not signed (ISO) */
   deadline: string;
   blocked: boolean;
 }
 
 /**
  * Whether an account has to sign, and by when: a week from joining, or from the 1st of January (or from the
- * day signing began), whichever is later. Admins are never blocked. Pure, for tests.
+ * day signing began), whichever is later. Admins are never locked out. Pure, for tests.
  */
 export function agreementStatus(o: { signedThisYear: boolean; joinedAt: Date; now: Date; admin: boolean }): AgreementStatus {
   const yearStart = israelYearStart(o.now);

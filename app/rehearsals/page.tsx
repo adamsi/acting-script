@@ -1,7 +1,8 @@
 'use client';
 import { FeedbackFooter } from '@/components/Feedback';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { api } from '@/lib/client';
+import Link from 'next/link';
+import { api, useConfig } from '@/lib/client';
 import { useI18n, type Key } from '@/lib/i18n';
 import { addDays, clock, dateOf, occursOn, slotProblem, today, weekStart, type Rehearsal } from '@/lib/rehearsal-core';
 import { STUDIO_RULES } from '@/lib/studio-rules';
@@ -25,6 +26,7 @@ const PROBLEMS: Record<string, Key> = {
   forbidden: 'calErrForbidden',
   not_found: 'calErrGone',
   not_accepted: 'calErrAccept',
+  agreement_required: 'calErrAgreement',
 };
 
 /** The picture of the person who booked; their initial when the account has none. */
@@ -147,6 +149,10 @@ export default function Rehearsals() {
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<{ r: Rehearsal; day: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const config = useConfig();
+  /** the participation agreement's week is over and it is not signed: no new bookings */
+  const locked = !!config?.agreement?.blocked && !config.admin;
+  const [lockNote, setLockNote] = useState(false);
 
   const week = weekStart(sel);
   const todayDay = today(now);
@@ -175,6 +181,7 @@ export default function Rehearsals() {
   const on = (day: string) => events.filter((r) => occursOn(r, day));
 
   function openNew(day: string, start: number) {
+    if (locked) return setLockNote(true);
     const from = Math.max(FIRST_HOUR * 60, Math.min(start, 1440 - 60));
     setFormError('');
     setForm({ title: '', day, start: from, end: Math.min(from + 120, 1440), weekly: false, until: '', accepted: false });
@@ -229,6 +236,14 @@ export default function Rehearsals() {
     <>
       <TopBar title={t('toolRehearsals')} back="/" />
       <main className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-3 p-3 pb-24 sm:p-4">
+        {locked && (
+          <div className={`card flex flex-wrap items-center justify-between gap-3 p-4 ${lockNote ? 'border-2 border-brand' : 'border-brand/40'}`} role="status">
+            <span className="font-semibold">🔒 {t('calErrAgreement')}</span>
+            <Link href="/agreement" className="btn btn-primary btn-sm">
+              {t('agrSignNow')}
+            </Link>
+          </div>
+        )}
         <div>
           <button className="btn btn-sm" aria-expanded={rules} onClick={() => setRules(!rules)}>
             <span aria-hidden>📋</span> {t('calRules')} <span aria-hidden>{rules ? '▴' : '▾'}</span>

@@ -2,6 +2,7 @@ import { clerkClient } from '@clerk/nextjs/server';
 import { db } from './db';
 import { HttpError } from './errors';
 import { isAdmin } from './plan';
+import { statusOf } from './agreements';
 import { meetingBlocks } from './meetings-core';
 import { addDays, clash, clock, dateOf, isDay, slotProblem, type Rehearsal, type Slot } from './rehearsal-core';
 
@@ -112,6 +113,8 @@ const label = (day: string) => dateOf(day).toLocaleDateString('en-US', { weekday
 export async function saveRehearsal(userId: string, id: string | null, body: Record<string, unknown>): Promise<string> {
   const s = clean(body);
   if (!id && body.accepted !== true) throw new HttpError(400, 'not_accepted', 'Accept the studio terms of use to book.');
+  // booking (or changing a booking) needs this year's participation agreement once its week to sign is over
+  if ((await statusOf(userId)).blocked) throw new HttpError(403, 'agreement_required', 'Sign the participation agreement to book rehearsals.');
   const sql = await db();
   const userName = id ? '' : await nameOf(userId);
   return await sql.begin(async (tx) => {
