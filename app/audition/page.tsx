@@ -1,6 +1,6 @@
 'use client';
 import { Rubik } from 'next/font/google';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { AUDITION_CSS, AUDITION_SLIDES } from '@/lib/audition-slides';
 import { useI18n } from '@/lib/i18n';
 import { Chevron, Page, TopBar } from '@/components/ui';
@@ -56,6 +56,25 @@ export default function AuditionPage() {
     });
   }, [index, width]);
 
+  // the last slide's pink button shares the guide
+  const [copied, setCopied] = useState(false);
+  const onClick = useCallback(
+    (e: MouseEvent<HTMLDivElement>) => {
+      if (!(e.target as HTMLElement).closest('[data-share]')) return;
+      const url = `${window.location.origin}/audition`;
+      const text = 'מדריך לצילום אודישן (Self tape) מסטודיו צ׳בק';
+      if (navigator.share) {
+        void navigator.share({ title: t('toolAudition'), text, url }).catch(() => {});
+      } else {
+        void navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        });
+      }
+    },
+    [t],
+  );
+
   const scale = width / W;
   const last = AUDITION_SLIDES.length - 1;
 
@@ -68,6 +87,7 @@ export default function AuditionPage() {
           ref={track}
           dir="ltr"
           onScroll={onScroll}
+          onClick={onClick}
           className={`${rubik.variable} flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl shadow-lg shadow-black/30 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
           aria-roledescription="carousel"
           aria-label={t('toolAudition')}
@@ -90,6 +110,12 @@ export default function AuditionPage() {
             </section>
           ))}
         </div>
+
+        {copied && (
+          <p className="text-center font-semibold text-emerald-500" role="status">
+            הקישור הועתק – אפשר להדביק ולשלוח
+          </p>
+        )}
 
         <div className="flex items-center justify-between gap-3" dir="rtl">
           <button type="button" className="btn" onClick={() => go(index - 1)} disabled={index === 0} aria-label="השקף הקודם">
