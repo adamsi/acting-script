@@ -147,6 +147,22 @@ const TOOLS: Tool[] = [
     ),
   },
   {
+    id: 'audition',
+    href: '/audition',
+    title: 'toolAudition',
+    desc: 'toolAuditionDesc',
+    tint: 'bg-red-400/15 text-red-300',
+    icon: (
+      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden {...stroke}>
+        {/* a phone on its side, recording */}
+        <rect x="5" y="13" width="38" height="22" rx="4" />
+        <circle cx="24" cy="24" r="5" />
+        <circle cx="36" cy="18" r="1.5" fill="currentColor" />
+        <path d="M24 35v7M18 42h12" />
+      </svg>
+    ),
+  },
+  {
     id: 'padlet',
     href: 'https://padlet.com/shaharrozen/padlet-d4xy1dckcuzcjxk8',
     external: true,

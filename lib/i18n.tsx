@@ -242,6 +242,8 @@ const dict = {
   toolAgreement: ['הסכם השתתפות', 'Participation agreement'],
   toolAgreementDesc: ['חתימה שנתית על הסכם ההשתתפות בסדנה', 'Signing the workshop participation agreement, once a year'],
   toolPayments: ['תשלומים', 'Payments'],
+  toolAudition: ['איך לצלם אודישן', 'How to film an audition'],
+  toolAuditionDesc: ['מדריך לסלף־טייפ: מקום, תאורה, מצלמה, סאונד ומה לשלוח – עם שרטוטים והדגמות', 'A self-tape guide: place, light, camera, sound and what to send – with diagrams and demos'],
   toolPaymentsDesc: ['תשלום על סדנאות, שיעורים ושכירות סטודיו, או העברה בנקאית', 'Pay for workshops, lessons and studio rent, or by bank transfer'],
   agrSignNow: ['לחתימה על ההסכם', 'Sign the agreement'],
   agrDaysLeft: ['נותרו {n} ימים לחתום על הסכם ההשתתפות. אחר כך לא תוכלו לקבוע חזרות בסטודיו עד החתימה.', '{n} days left to sign the participation agreement. After that you cannot book rehearsals in the studio until you sign.'],
