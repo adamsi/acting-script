@@ -18,6 +18,7 @@ export const PUT = route(async (req, _params, userId) => {
   return json(
     await updateSettings({
       aiVoices: typeof body.aiVoices === 'boolean' ? body.aiVoices : undefined,
+      vowels: typeof body.vowels === 'boolean' ? body.vowels : undefined,
       pricePerMillion: typeof body.pricePerMillion === 'number' ? body.pricePerMillion : undefined,
       balanceAmount: body.balanceAmount === null || typeof body.balanceAmount === 'number' ? body.balanceAmount : undefined,
     })

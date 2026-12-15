@@ -9,6 +9,7 @@ import { Page, Status, TopBar } from '@/components/ui';
 
 interface Settings {
   aiVoices: boolean;
+  vowels: boolean;
   pricePerMillion: number;
   balance: { amount: number; at: string } | null;
 }
@@ -172,17 +173,18 @@ export default function Admin() {
   }, [loadUsage]);
   useEffect(load, [load]);
 
-  async function save(patch: { aiVoices?: boolean; pricePerMillion?: number; balanceAmount?: number | null }) {
+  async function save(patch: { aiVoices?: boolean; vowels?: boolean; pricePerMillion?: number; balanceAmount?: number | null }) {
     if (!settings) return;
     const before = settings;
     if (typeof patch.aiVoices === 'boolean') setSettings({ ...settings, aiVoices: patch.aiVoices });
+    if (typeof patch.vowels === 'boolean') setSettings({ ...settings, vowels: patch.vowels });
     setSaving(true);
     setSaved(false);
     setError('');
     try {
       setSettings(await api<Settings>('/admin/settings', { method: 'PUT', body: JSON.stringify(patch) }));
       setSaved(true);
-      if (patch.aiVoices === undefined) await loadUsage();
+      if (patch.aiVoices === undefined && patch.vowels === undefined) await loadUsage();
     } catch (e) {
       setSettings(before);
       setError(e instanceof Error ? e.message : String(e));
@@ -217,6 +219,17 @@ export default function Admin() {
                 <Switch checked={settings.aiVoices} onChange={(v) => save({ aiVoices: v })} label={t('adminAiTitle')} disabled={saving} />
               </div>
               <p className="leading-relaxed text-dim">{t('adminAiDesc')}</p>
+            </section>
+
+            <section className="card flex flex-col gap-3 p-5" aria-label={t('adminVowelsTitle')}>
+              <div className="flex items-center gap-4">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-2xl font-bold">{t('adminVowelsTitle')}</h2>
+                  <p className={`mt-1 font-semibold ${settings.vowels ? 'text-other' : 'text-red-300'}`}>{settings.vowels ? t('on') : t('off')}</p>
+                </div>
+                <Switch checked={settings.vowels} onChange={(v) => save({ vowels: v })} label={t('adminVowelsTitle')} disabled={saving} />
+              </div>
+              <p className="leading-relaxed text-dim">{t('adminVowelsDesc')}</p>
             </section>
 
             <section className="card flex flex-col gap-4 p-5" aria-label={t('usageTitle')}>

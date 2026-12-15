@@ -309,6 +309,8 @@ const dict = {
   adminTitle: ['פאנל ניהול', 'Admin panel'],
   adminNoAccess: ['אין לך גישה לעמוד הזה.', 'You do not have access to this page.'],
   adminAiTitle: ['קולות AI (Inworld)', 'AI voices (Inworld)'],
+  adminVowelsTitle: ['ניקוד אוטומטי להגייה', 'Automatic vowel marks'],
+  adminVowelsDesc: ['לפני הקלטת קולות AI בעברית, מודל השפה מוסיף ניקוד למילים דו-משמעיות (למשל ״אותך״, ״לך״, ״אמרת״ לפי מין הדמות שמדברים אליה), כדי שהקולות יהגו אותן נכון. המשתמשים לא רואים את הניקוד. כשהמתג כבוי, מקליטים בלי ניקוד, כמו קודם.', 'Before Hebrew AI voices are recorded, the language model adds vowel marks to ambiguous words (for example "אותך", "לך", "אמרת", by the gender of the character spoken to), so the voices pronounce them correctly. Users do not see the marks. When this is off, lines are recorded without them, as before.'],
   adminAiDesc: ['כשהמתג כבוי, לא נשלחות בקשות ל-Inworld: בלימוד טקסט מקליטים את שאר הדמויות רק בקול של המשתמש. הקלטות AI שכבר נוצרו ממשיכות להתנגן.', 'When this is off, no requests are sent to Inworld: in script learning the other characters are recorded only in the user\'s own voice. AI recordings that already exist keep playing.'],
   on: ['פעיל', 'On'],
   off: ['כבוי', 'Off'],

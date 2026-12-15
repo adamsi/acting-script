@@ -48,6 +48,22 @@ edit lines, re-record a line or all lines, open the original file.
 Hebrew pronunciation of a line can be fixed by hand in Settings: write a phonetic spelling or
 `/IPA/` in the line's pronunciation field and re-record.
 
+## Saving on AI requests, and pronunciation
+
+- **One split per script, for everyone.** The labels the language model gives a script are stored under a
+  one-way fingerprint (SHA-256) of the script's lines; the script itself is not stored. The same script
+  uploaded again, by anyone, in script learning or in the worksheet tool, is split from the stored labels
+  without a new request. A version in the fingerprint is raised whenever the instructions change.
+- **One AI recording per line, for everyone.** An AI recording is identified by its exact text, voice and
+  model. Before calling Inworld the server looks for an AI recording with the same identity and copies it.
+  Recordings users make in their own voice are never shared; "record again" always makes a new one.
+- **Vowel marks (ניקוד) for the voices.** Before Hebrew lines get AI recordings, the language model marks
+  the ambiguous words (who is spoken to: "אותך", "לך", "שלך"; meaning: "ספר") with vowels, knowing every
+  character's gender. Only vowels can be added: a marked word must be the same word once its marks are
+  removed. The marks are kept in their own column, used only by the voice and never shown; they drop by
+  themselves when the line is edited, and a pronunciation the user types always wins. The answer is stored
+  and shared like the labels. The admin panel has a switch to turn this off.
+
 ## Chubbuck worksheet: who says what
 
 The worksheet tool splits the uploaded script into speeches the same way script learning does: the

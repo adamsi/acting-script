@@ -24,7 +24,7 @@ export function scriptLimitsFor(verifiedEmail: string | null, extendedEmails: st
   return verifiedEmail && list.includes(verifiedEmail.trim().toLowerCase()) ? EXTENDED_LIMITS : STANDARD_LIMITS;
 }
 
-export type UsageKind = 'create' | 'arc' | 'parse' | 'scene_ai';
+export type UsageKind = 'create' | 'arc' | 'parse' | 'scene_ai' | 'vowels';
 /** Scripts a user can have split into speeches by the language model per month; after that the code-only parser is used. */
 export const MAX_PARSES_PER_MONTH = 80;
 /** Scripts a user can send to the character analysis (an AI request each) per month. */
@@ -127,4 +127,14 @@ export async function assertCanUseSceneAi(userId: string) {
 export async function recordSceneAi(userId: string) {
   const sql = await db();
   await sql`insert into usage_events (user_id, kind) values (${userId}, 'scene_ai')`;
+}
+
+/** Notes a language-model request that has no monthly limit of its own (tokens, for the record). */
+export async function recordAiUse(userId: string, kind: 'vowels', tokens: number) {
+  try {
+    const sql = await db();
+    await sql`insert into usage_events (user_id, kind, amount) values (${userId}, ${kind}, ${tokens})`;
+  } catch (e) {
+    console.error('could not record usage', e);
+  }
 }

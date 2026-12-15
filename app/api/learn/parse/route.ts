@@ -1,7 +1,8 @@
+import { cached, fingerprint, remember } from '@/lib/ai-cache';
 import { json, route } from '@/lib/auth';
 import { HttpError } from '@/lib/errors';
 import { geminiJson } from '@/lib/gemini';
-import { assemble, LABEL_INSTRUCTIONS, LABEL_SCHEMA, MAX_LLM_LINES, numbered, type ScriptLabels } from '@/lib/learn-llm';
+import { assemble, LABEL_INSTRUCTIONS, LABEL_SCHEMA, MAX_LLM_LINES, numbered, PARSE_VERSION, type ScriptLabels } from '@/lib/learn-llm';
 import { assertCanParse, assertWordCount, recordParse } from '@/lib/limits';
 import { getScriptLimits } from '@/lib/plan';
 import type { RawLine } from '@/lib/script/types';
@@ -29,6 +30,13 @@ export const POST = route(async (req, _params, userId) => {
   if (raw.length < 2) throw new HttpError(400, 'bad_file', 'No text was found.');
   if (raw.length > MAX_LLM_LINES) throw new HttpError(413, 'script_too_long', 'The script is too long.');
   assertWordCount(raw.map((l) => l.text).join(' '), await getScriptLimits(userId));
+  // The same script (same lines, same look) was split before, by anyone, in either tool: reuse the labels.
+  const key = fingerprint(PARSE_VERSION, numbered(raw));
+  const known = await cached<ScriptLabels>(key);
+  if (known) {
+    const parsed = assemble(raw, known);
+    if (parsed) return json(parsed);
+  }
   await assertCanParse(userId);
 
   const { data, usage } = await geminiJson<ScriptLabels>({
@@ -43,5 +51,6 @@ export const POST = route(async (req, _params, userId) => {
   await recordParse(userId, usage.inputTokens + usage.outputTokens + usage.thinkingTokens);
   const parsed = assemble(raw, data);
   if (!parsed) throw new HttpError(422, 'unrecognized', 'The answer could not be used.');
+  await remember(key, data);
   return json(parsed);
 });

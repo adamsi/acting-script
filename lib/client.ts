@@ -230,6 +230,10 @@ export async function ensureAudio(
   let failed = 0;
   let error = '';
   onProgress?.(0, todo.length);
+  // Vowel marks for these lines first, so the voices pronounce them right. Best effort: on any failure the
+  // lines are simply recorded as they are.
+  if (todo.length && script.language === 'he')
+    await api(`/scripts/${script.id}/vowels`, { method: 'POST', body: JSON.stringify({ lineIds: todo.map((l) => l.id) }) }).catch(() => {});
   const queue = [...todo];
   const worker = async () => {
     for (let l = queue.shift(); l; l = queue.shift()) {

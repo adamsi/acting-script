@@ -25,6 +25,8 @@ export interface ScriptLabels {
 }
 
 export const MAX_LLM_LINES = 2500;
+/** Raised whenever the labelling instructions or schema change, so stored labels are not reused. */
+export const PARSE_VERSION = 'parse-v1';
 
 /** One line as the model sees it: number, look (B bold, I italic, C centered, P bold start), text. */
 export function numbered(raw: RawLine[]): string {

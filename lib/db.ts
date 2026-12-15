@@ -90,6 +90,14 @@ create table if not exists rehearsals (
   created_at timestamptz not null default now()
 );
 create index if not exists rehearsals_day_idx on rehearsals(day);
+create table if not exists ai_cache (
+  key text primary key,
+  value jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table lines add column if not exists vowel_text text;
+alter table lines add column if not exists vowel_src text;
+create index if not exists lines_audio_hash_idx on lines(audio_hash) where audio_source = 'ai';
 create table if not exists feedback (
   id uuid primary key default gen_random_uuid(),
   user_id text not null,

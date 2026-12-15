@@ -7,11 +7,13 @@ export interface AppSettings {
   aiVoices: boolean;
   /** What Inworld charges per million characters on this account's plan (US dollars). Used for cost estimates. */
   pricePerMillion: number;
+  /** Vowel marks (ניקוד) added by the language model so the AI voices pronounce Hebrew correctly. */
+  vowels: boolean;
   /** The Inworld credit balance the admin typed in, and when; null if never set. */
   balance: { amount: number; at: string } | null;
 }
 
-const DEFAULTS: AppSettings = { aiVoices: true, pricePerMillion: 10, balance: null };
+const DEFAULTS: AppSettings = { aiVoices: true, vowels: true, pricePerMillion: 10, balance: null };
 let cached: { at: number; value: AppSettings } | null = null;
 // Short, so a switch turned in the admin panel reaches every server instance quickly.
 const TTL = 15_000;
@@ -24,6 +26,7 @@ export async function getSettings(fresh = false): Promise<AppSettings> {
   const b = stored.balance as { amount?: unknown; at?: unknown } | null | undefined;
   const value: AppSettings = {
     aiVoices: typeof stored.aiVoices === 'boolean' ? stored.aiVoices : DEFAULTS.aiVoices,
+    vowels: typeof stored.vowels === 'boolean' ? stored.vowels : DEFAULTS.vowels,
     pricePerMillion: typeof stored.pricePerMillion === 'number' && stored.pricePerMillion >= 0 ? stored.pricePerMillion : DEFAULTS.pricePerMillion,
     balance: b && typeof b.amount === 'number' && typeof b.at === 'string' ? { amount: b.amount, at: b.at } : null,
   };
@@ -32,12 +35,13 @@ export async function getSettings(fresh = false): Promise<AppSettings> {
 }
 
 /** `balanceAmount`: a number sets the balance as of now; null clears it. */
-export async function updateSettings(patch: { aiVoices?: boolean; pricePerMillion?: number; balanceAmount?: number | null }): Promise<AppSettings> {
+export async function updateSettings(patch: { aiVoices?: boolean; vowels?: boolean; pricePerMillion?: number; balanceAmount?: number | null }): Promise<AppSettings> {
   const sql = await db();
   const put = (key: string, value: unknown) =>
     sql`insert into app_settings (key, value) values (${key}, ${sql.json(value as never)})
         on conflict (key) do update set value = excluded.value, updated_at = now()`;
   if (typeof patch.aiVoices === 'boolean') await put('aiVoices', patch.aiVoices);
+  if (typeof patch.vowels === 'boolean') await put('vowels', patch.vowels);
   if (typeof patch.pricePerMillion === 'number' && isFinite(patch.pricePerMillion) && patch.pricePerMillion >= 0 && patch.pricePerMillion <= 1000)
     await put('pricePerMillion', patch.pricePerMillion);
   if (patch.balanceAmount === null) await put('balance', false); // the column is not-null; anything but an object reads as "not set"

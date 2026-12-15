@@ -1,7 +1,7 @@
 import { json, route } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { HttpError } from '@/lib/errors';
-import { audioHash, isCurrentAiRecording, ownAudioHash, synthesize } from '@/lib/inworld';
+import { aiHashes, audioHash, isCurrentAiRecording, ownAudioHash, synthesize } from '@/lib/inworld';
 import { recordTts } from '@/lib/usage';
 import { personalInworldKey } from '@/lib/plan';
 import { assertAiVoices } from '@/lib/settings';
@@ -17,7 +17,7 @@ const MAX_OWN_BYTES = 4 * 1024 * 1024;
 async function loadLine(id: string, userId: string) {
   const sql = await db();
   const [line] = await sql`
-    select l.text, l.spoken_text, l.audio_hash, l.audio is not null as has_audio,
+    select l.text, l.spoken_text, l.vowel_text, l.vowel_src, l.audio_hash, l.audio is not null as has_audio,
            l.audio_timings, l.audio_source, c.voice_id
     from lines l join characters c on c.id = l.character_id
     join scripts s on s.id = l.script_id
@@ -42,6 +42,20 @@ export const POST = route<P>(async (req, { id }, userId) => {
   if (!line.voice_id) return json({ error: 'This character has no voice selected' }, 400);
   if (!force && line.has_audio && line.audio_source !== 'own' && isCurrentAiRecording(line.audio_hash, spoken, line.voice_id))
     return json({ has_audio: true, fresh: true, source: 'ai', hash: line.audio_hash, timings: line.audio_timings });
+  // The same text in the same voice was already recorded for someone (another student with the same scene,
+  // or this user before): the recording is copied, not paid for again. Only AI recordings are shared, never
+  // a user's own voice. "Record again" (force) always makes a new one.
+  if (!force) {
+    const [same] = await sql`
+      select audio, audio_timings, audio_hash from lines
+      where audio_source = 'ai' and audio_hash in ${sql(aiHashes(spoken, line.voice_id))} and audio is not null
+      limit 1`;
+    if (same) {
+      await sql`update lines set audio = ${same.audio}, audio_timings = ${same.audio_timings ? sql.json(same.audio_timings) : null}, audio_hash = ${same.audio_hash},
+                audio_mime = 'audio/mpeg', audio_source = 'ai' where id = ${id}`;
+      return json({ has_audio: true, fresh: true, source: 'ai', hash: same.audio_hash, timings: same.audio_timings, shared: true });
+    }
+  }
   const { audio, timings, characters } = await synthesize(spoken, line.voice_id, apiKey);
   await recordTts(userId, 'tts', characters, !!apiKey);
   await sql`update lines set audio = ${audio}, audio_timings = ${sql.json(timings)}, audio_hash = ${hash},

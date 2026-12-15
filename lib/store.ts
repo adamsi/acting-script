@@ -5,8 +5,13 @@ import { assertWordCount, type ScriptLimits } from './limits';
 import { MAX_ACTION, spokenText } from './text';
 import { PLAY_MODES, type Character, type Draft, type Line, type Script, type ScriptSummary } from './types';
 
-export function spokenOf(line: { text: string; spoken_text: string }): string {
-  return (line.spoken_text || '').trim() || spokenText(line.text);
+export function spokenOf(line: { text: string; spoken_text: string; vowel_text?: string | null; vowel_src?: string | null }): string {
+  // 1. what the user typed in the pronunciation box; 2. the text with vowel marks, while it still matches
+  // the line (an edited line drops it by itself); 3. the line without its stage directions
+  const manual = (line.spoken_text || '').trim();
+  if (manual) return manual;
+  const plainSpoken = spokenText(line.text);
+  return line.vowel_text && line.vowel_src === plainSpoken ? line.vowel_text : plainSpoken;
 }
 
 export async function listScripts(userId: string): Promise<ScriptSummary[]> {
@@ -31,7 +36,7 @@ export async function getScript(userId: string, id: string): Promise<Script | nu
     where script_id = ${id} order by idx`) as unknown as Character[];
   const voiceOf = new Map(characters.map((c) => [c.id, c.voice_id]));
   const rows = await sql`
-    select id, idx, character_id, text, spoken_text, action, audio is not null as has_audio,
+    select id, idx, character_id, text, spoken_text, action, vowel_text, vowel_src, audio is not null as has_audio,
            audio_hash, audio_timings, audio_source
     from lines where script_id = ${id} order by idx`;
   const lines: Line[] = rows.map((r) => {

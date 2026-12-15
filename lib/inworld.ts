@@ -32,6 +32,11 @@ export function audioHash(spoken: string, voiceId: string, model = TTS_MODEL): s
  * Is a stored AI recording still the recording of this text and voice? True also for recordings
  * made with an earlier model, so changing the model does not make every scene need re-recording.
  */
+/** Every name an AI recording of this text and voice may have (the current model, and the earlier ones). */
+export function aiHashes(spoken: string, voiceId: string): string[] {
+  return [TTS_MODEL, ...EARLIER_MODELS].map((m) => audioHash(spoken, voiceId, m));
+}
+
 export function isCurrentAiRecording(storedHash: string | null, spoken: string, voiceId: string): boolean {
   if (!storedHash) return false;
   return [TTS_MODEL, ...EARLIER_MODELS].some((m) => audioHash(spoken, voiceId, m) === storedHash);
