@@ -49,7 +49,7 @@ export const POST = route<P>(async (req, { id }, userId) => {
   if (!answer) {
     try {
       const r = await geminiJson<{ lines: string[] }>({ system: VOWEL_INSTRUCTIONS, user: prompt, schema: VOWEL_SCHEMA, // the model may think a little first, and that counts against this limit: leave room (only what is used is paid)
-        maxOutputTokens: 16384, timeoutMs: 45_000, thinking: 'low' });
+        maxOutputTokens: 16384, timeoutMs: 45_000, thinking: 'low', purpose: 'vowels' });
       answer = r.data;
       await recordAiUse(userId, 'vowels', r.usage.inputTokens + r.usage.outputTokens + r.usage.thinkingTokens);
       await remember(key, answer);

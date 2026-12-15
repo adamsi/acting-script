@@ -47,6 +47,7 @@ export const POST = route(async (req, _params, userId) => {
     maxOutputTokens: Math.min(32768, 2000 + raw.length * 24),
     timeoutMs: 50_000,
     thinking: 'off',
+    purpose: 'parse',
   });
   await recordParse(userId, usage.inputTokens + usage.outputTokens + usage.thinkingTokens);
   const parsed = assemble(raw, data);

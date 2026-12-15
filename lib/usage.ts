@@ -35,9 +35,22 @@ export interface UsageReport {
   pricePerMillion: number;
   users: UserUsage[];
   total: { characters: number; personalCharacters: number; recordings: number; previews: number; scenes: number; cost: number };
+  /** Gemini (the language model): requests, tokens and estimated cost this month */
+  gemini: { requests: number; inputTokens: number; outputTokens: number; cost: number };
+  /** Inworld + Gemini, estimated, US dollars */
+  totalCost: number;
   /** balance typed in by the admin, what the shared key used since, and what should be left; null if never set */
   balance: { amount: number; at: string; usedSince: number; remaining: number } | null;
 }
+
+/**
+ * Gemini Flash list prices in US dollars per million tokens (input, output; thinking is billed as output).
+ * Google's introductory price runs until the end of 2026, then the standard price applies.
+ */
+export const GEMINI_PRICES = [
+  { until: '2027-01-01T00:00:00Z', input: 0.75, output: 3.75 },
+  { until: '9999-12-31T00:00:00Z', input: 1.5, output: 7.5 },
+];
 
 export const costOf = (characters: number, pricePerMillion: number) => Math.round((characters / 1_000_000) * pricePerMillion * 10000) / 10000;
 
@@ -87,6 +100,19 @@ export async function usageReport(settings: AppSettings, emails: (ids: string[])
     const usedSince = costOf(n as number, price);
     balance = { ...settings.balance, usedSince, remaining: Math.round((settings.balance.amount - usedSince) * 10000) / 10000 };
   }
+  // Gemini: every answer was metered with its tokens; each is priced by the date it was made.
+  const [g] = await sql`
+    select count(*)::int as requests,
+           coalesce(sum(input_tokens), 0)::bigint as input,
+           coalesce(sum(output_tokens), 0)::bigint as output,
+           coalesce(sum(case when created_at < ${GEMINI_PRICES[0].until}::timestamptz
+                             then input_tokens * ${GEMINI_PRICES[0].input}::float8 + output_tokens * ${GEMINI_PRICES[0].output}::float8
+                             else input_tokens * ${GEMINI_PRICES[1].input}::float8 + output_tokens * ${GEMINI_PRICES[1].output}::float8 end), 0)::float8 / 1000000 as cost
+    from gemini_usage
+    where created_at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'`;
+  const gemini = { requests: g.requests as number, inputTokens: Number(g.input), outputTokens: Number(g.output), cost: Math.round((g.cost as number) * 10000) / 10000 };
+  const totalCost = Math.round((total.cost + gemini.cost) * 10000) / 10000;
+
   const now = new Date();
-  return { month: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString(), pricePerMillion: price, users, total, balance };
+  return { gemini, totalCost, month: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString(), pricePerMillion: price, users, total, balance };
 }

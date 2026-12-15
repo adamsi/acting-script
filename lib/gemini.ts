@@ -5,6 +5,24 @@ const BASE = (process.env.GEMINI_API_URL || 'https://generativelanguage.googleap
 const key = () => (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
 export const geminiConfigured = () => !!key();
 
+type UsageMeta = { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+
+/**
+ * Notes the tokens of every answer Gemini gives, for the cost estimate in the admin panel. Output and
+ * thinking are billed alike, so they are counted together. Never fails the request it belongs to.
+ */
+async function meter(model: string, purpose: string, u: UsageMeta | undefined) {
+  if (!u) return;
+  try {
+    const { db } = await import('./db');
+    const sql = await db();
+    await sql`insert into gemini_usage (model, purpose, input_tokens, output_tokens)
+              values (${model}, ${purpose}, ${u.promptTokenCount ?? 0}, ${(u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0)})`;
+  } catch (e) {
+    console.error('could not record Gemini usage', e);
+  }
+}
+
 let picked: { at: number; model: string } | null = null;
 
 /**
@@ -95,7 +113,8 @@ export async function analyzeArc(character: string, scriptText: string): Promise
     if (res.status === 429) throw new HttpError(429, 'ai_busy', 'Gemini is busy or its quota is used up. Try again in a minute.');
     throw new HttpError(502, 'ai_failed', `Gemini could not analyse the script (${res.status}${detail ? `: ${detail.slice(0, 200)}` : ''}).`);
   }
-  const body = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[]; promptFeedback?: { blockReason?: string } };
+  const body = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[]; promptFeedback?: { blockReason?: string }; usageMetadata?: UsageMeta };
+  await meter(name, 'arc', body.usageMetadata);
   const cand = body.candidates?.[0];
   const text = (cand?.content?.parts ?? []).map((p) => p.text ?? '').join('');
   if (!text) throw new HttpError(502, 'ai_failed', `Gemini returned no answer${body.promptFeedback?.blockReason ? ` (${body.promptFeedback.blockReason})` : ''}.`);
@@ -121,7 +140,7 @@ export interface GeminiUsage {
 }
 
 /** One request that must answer with JSON of the given shape. Throws HttpError on any failure. */
-export async function geminiJson<T>(opts: { system: string; user: string; schema: unknown; maxOutputTokens: number; timeoutMs: number; thinking?: 'off' | 'low' }): Promise<{ data: T; usage: GeminiUsage }> {
+export async function geminiJson<T>(opts: { system: string; user: string; schema: unknown; maxOutputTokens: number; timeoutMs: number; thinking?: 'off' | 'low'; purpose?: string }): Promise<{ data: T; usage: GeminiUsage }> {
   if (!key()) throw new HttpError(503, 'not_configured', 'GEMINI_API_KEY is missing.');
   const name = await model();
   const ctrl = new AbortController();
@@ -161,8 +180,9 @@ export async function geminiJson<T>(opts: { system: string; user: string; schema
   }
   const body = (await res.json()) as {
     candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
-    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+    usageMetadata?: UsageMeta;
   };
+  await meter(name, opts.purpose ?? 'json', body.usageMetadata);
   const text = (body.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
   let data: T;
   try {
@@ -207,7 +227,8 @@ async function generateJson(system: string, parts: Part[], schema: object, what:
     if (res.status === 429) throw new HttpError(429, 'ai_busy', 'Gemini is busy or its quota is used up. Try again in a minute.');
     throw new HttpError(502, 'ai_failed', `Gemini could not ${what} (${res.status}${detail ? `: ${detail.slice(0, 200)}` : ''}).`);
   }
-  const body = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string } };
+  const body = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string }; usageMetadata?: UsageMeta };
+  await meter(name, 'scene', body.usageMetadata);
   const cand = body.candidates?.[0];
   const text = (cand?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
   if (!text) throw new HttpError(502, 'ai_failed', `Gemini returned no answer${body.promptFeedback?.blockReason ? ` (${body.promptFeedback.blockReason})` : ''}.`);

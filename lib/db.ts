@@ -90,6 +90,15 @@ create table if not exists rehearsals (
   created_at timestamptz not null default now()
 );
 create index if not exists rehearsals_day_idx on rehearsals(day);
+create table if not exists gemini_usage (
+  id bigserial primary key,
+  created_at timestamptz not null default now(),
+  model text not null default '',
+  purpose text not null default '',
+  input_tokens int not null default 0,
+  output_tokens int not null default 0
+);
+create index if not exists gemini_usage_time_idx on gemini_usage(created_at);
 create table if not exists ai_cache (
   key text primary key,
   value jsonb not null,

@@ -250,6 +250,17 @@ export default function Admin() {
                 <Status />
               ) : (
                 <>
+                  <div className="rounded-2xl bg-mine/15 p-4" data-total-cost>
+                    <p className="font-semibold text-dim">{t('usageTotalCost')}</p>
+                    <p className="mt-1 text-4xl font-bold tabular-nums" dir="ltr">
+                      {money(usage.totalCost)}
+                    </p>
+                    <p className="mt-1 text-sm text-dim">
+                      <span dir="ltr" className="inline-block">Inworld {money(usage.total.cost)}</span> · <span dir="ltr" className="inline-block">Gemini {money(usage.gemini.cost)}</span>
+                    </p>
+                  </div>
+
+                  <h3 className="pt-2 text-lg font-bold">{t('usageInworld')}</h3>
                   <div className="grid grid-cols-2 gap-2">
                     <Stat label={t('usageCost')} value={money(usage.total.cost)} />
                     <Stat label={t('usageChars')} value={num(usage.total.characters)} />
@@ -257,6 +268,15 @@ export default function Admin() {
                     <Stat label={t('usageScenes')} value={num(usage.total.scenes)} />
                   </div>
                   <p className="text-sm leading-relaxed text-dim">{t('usageNote')}</p>
+
+                  <h3 className="pt-2 text-lg font-bold">{t('usageGemini')}</h3>
+                  <div className="grid grid-cols-2 gap-2" data-gemini>
+                    <Stat label={t('usageCost')} value={money(usage.gemini.cost)} />
+                    <Stat label={t('usageRequests')} value={num(usage.gemini.requests)} />
+                    <Stat label={t('usageInputTokens')} value={num(usage.gemini.inputTokens)} />
+                    <Stat label={t('usageOutputTokens')} value={num(usage.gemini.outputTokens)} />
+                  </div>
+                  <p className="text-sm leading-relaxed text-dim">{t('usageGeminiNote')}</p>
                 </>
               )}
             </section>
