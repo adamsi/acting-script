@@ -58,9 +58,11 @@ function Scene() {
   const wantsRecorder = params.get('record') === '1';
   useEffect(() => {
     if (!wantsRecorder || !script) return;
-    router.replace(`/s/${id}`);
     setRecording(linesToRecord(script));
-  }, [wantsRecorder, script, id, router]);
+    // Take "?record=1" off the address without a navigation: a navigation renders the page anew and the
+    // recorder that was just opened was gone again.
+    window.history.replaceState(window.history.state, '', `/s/${id}`);
+  }, [wantsRecorder, script, id]);
 
   // Fetch the first recordings ahead of time, so the rehearsal starts speaking right after Play.
   useEffect(() => {
