@@ -3,8 +3,8 @@ import { db } from './db';
 import { HttpError } from './errors';
 import { isAdmin } from './plan';
 import { statusOf } from './agreements';
-import { meetingBlocks } from './meetings-core';
-import { addDays, clash, clock, dateOf, isDay, slotProblem, type Rehearsal, type Slot } from './rehearsal-core';
+import { israelNow, meetingBlocks } from './meetings-core';
+import { addDays, checkFrom, clash, clock, dateOf, isDay, slotProblem, type Rehearsal, type Slot } from './rehearsal-core';
 
 type Row = { id: string; user_id: string; user_name: string; title: string; day: string; start_min: number; end_min: number; weekly: boolean; until: string | null; skipped: string[] };
 
@@ -127,18 +127,21 @@ export async function saveRehearsal(userId: string, id: string | null, body: Rec
       if (own.user_id !== userId && !(await isAdmin(userId))) throw new HttpError(403, 'forbidden', 'Only the person who booked can change this rehearsal.');
       skipped = s.weekly ? (own.skipped ?? []) : [];
     }
+    // Only the weeks still to come can clash: a weekly rehearsal that started months ago may move to a new
+    // hour even if someone else used that hour on a day that is already past.
+    const check = { ...s, skipped, day: checkFrom(s, israelNow().day) };
     const others = (await tx`
       select id, user_id, user_name, title, day, start_min, end_min, weekly, until, skipped from rehearsals
-      where (weekly and (until is null or until >= ${s.day})) or (not weekly and day >= ${s.day})`) as unknown as Row[];
+      where (weekly and (until is null or until >= ${check.day})) or (not weekly and day >= ${check.day})`) as unknown as Row[];
     for (const o of others) {
       if (o.id === id) continue;
-      const day = clash({ ...s, skipped }, slotOf(o));
+      const day = clash(check, slotOf(o));
       if (!day) continue;
       const by = (await profilesOf([o.user_id])).get(o.user_id)?.name || o.user_name;
       throw new HttpError(409, 'taken', `The studio is already booked on ${label(day)}, ${clock(o.start_min)}–${clock(o.end_min)}${by ? ` (${by})` : ''}.`, { day, start: o.start_min, end: o.end_min, by });
     }
-    for (const m of await meetingTime(tx as unknown as Awaited<ReturnType<typeof db>>, s.day, s.weekly ? s.until : s.day)) {
-      const day = clash({ ...s, skipped }, { day: m.day, start: m.start, end: m.end, weekly: false, until: null, skipped: [] });
+    for (const m of await meetingTime(tx as unknown as Awaited<ReturnType<typeof db>>, check.day, s.weekly ? s.until : s.day)) {
+      const day = clash(check, { day: m.day, start: m.start, end: m.end, weekly: false, until: null, skipped: [] });
       if (day) throw new HttpError(409, 'taken', `The studio is taken by personal meetings on ${label(day)}, ${clock(m.start)}–${clock(m.end)}.`, { day, start: m.start, end: m.end, by: 'פגישות אישיות' });
     }
     if (id) {

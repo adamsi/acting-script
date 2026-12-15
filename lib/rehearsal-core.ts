@@ -76,6 +76,16 @@ export function clash(a: Slot, b: Slot): string | null {
   return null;
 }
 
+/**
+ * The first day from which a booking is checked against the others: a weekly rehearsal that began in the
+ * past is checked from its first date on or after this day, so bookings that are already over never stand
+ * in the way of changing its hour.
+ */
+export function checkFrom(s: Pick<Slot, 'day' | 'weekly'>, from: string): string {
+  if (!s.weekly || s.day >= from) return s.day;
+  return addDays(s.day, Math.ceil(daysBetween(s.day, from) / 7) * 7);
+}
+
 export type SlotProblem = '' | 'bad_date' | 'bad_time' | 'bad_order' | 'bad_until';
 
 /** What a booking must look like. Returns what is wrong with it, or '' when it is fine. */
