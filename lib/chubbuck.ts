@@ -1,4 +1,5 @@
 import {
+  LineRuleType,
   AlignmentType,
   BorderStyle,
   Document,
@@ -63,11 +64,12 @@ COL_W[COL_W.length - 1] += WIDTH - COL_W.reduce((a, b) => a + b, 0);
 const run = (text: string, opts: { bold?: boolean; size?: number; color?: string } = {}) =>
   bidiPieces(text).map((b) => new TextRun({ text: b.text, font: FONT, rightToLeft: b.rtl, size: opts.size ?? 22, bold: opts.bold, color: opts.color }));
 
-const para = (children: TextRun[], opts: { center?: boolean; before?: number; after?: number } = {}) =>
+/** line: the line spacing in 240ths of a line (276 = 1.15, 360 = 1.5). */
+const para = (children: TextRun[], opts: { center?: boolean; before?: number; after?: number; line?: number } = {}) =>
   new Paragraph({
     bidirectional: true,
     alignment: opts.center ? AlignmentType.CENTER : AlignmentType.START,
-    spacing: { before: opts.before ?? 0, after: opts.after ?? 0, line: 276 },
+    spacing: { before: opts.before ?? 0, after: opts.after ?? 0, line: opts.line ?? 276 },
     children,
   });
 
@@ -154,6 +156,9 @@ function cell(children: Paragraph[], width: number, opts: { header?: boolean; la
   });
 }
 
+/** The speeches and the columns to write in are set at 1.5 lines. */
+const LINE_15 = 360;
+
 function workTable(lines: ChubbuckInput['lines']): Table {
   const header = new TableRow({
     tableHeader: true, // repeated at the top of every page
@@ -168,8 +173,8 @@ function workTable(lines: ChubbuckInput['lines']): Table {
         height: { value: 1000, rule: HeightRule.ATLEAST },
         children: COL_W.map((w, i) =>
           i === TEXT_COLUMN
-            ? cell([para([...run(l.speaker, { bold: true })], { after: 40 }), ...l.text.split(/\n+/).map((t) => para([...run(t.trim())]))], w, { last: row === lines.length - 1 })
-            : cell([para([...run('')])], w, { last: row === lines.length - 1 })
+            ? cell([para([...run(l.speaker, { bold: true })], { after: 40, line: LINE_15 }), ...l.text.split(/\n+/).map((t) => para([...run(t.trim())], { line: LINE_15 }))], w, { last: row === lines.length - 1 })
+            : cell([para([...run('')], { line: LINE_15 })], w, { last: row === lines.length - 1 })
         ),
       })
   );
@@ -213,9 +218,9 @@ export async function buildChubbuckDocx(input: ChubbuckInput): Promise<Buffer> {
           ...(input.author ? [para([...run(input.author, { size: 22, color: '595959' })], { center: true })] : []),
           para([...run('טבלת עבודה בשיטת צ׳בק', { size: 20, color: '7F7F7F' })], { center: true, after: 200 }),
           fieldsBox(),
-          // A small gap; it also keeps Word from merging the two tables. No page break: the table
-          // starts right below the box, so there is never an empty page.
-          new Paragraph({ spacing: { before: 160, after: 0 }, children: [new TextRun({ text: '', size: 8 })] }),
+          // The first page holds the general questions on their own; the work table starts on the next page.
+          // A paragraph between the tables also keeps Word from merging them; it is a hair high, at the top of page 2.
+          new Paragraph({ pageBreakBefore: true, spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT }, children: [new TextRun({ text: '', size: 2 })] }),
           workTable(input.lines),
         ],
       },
