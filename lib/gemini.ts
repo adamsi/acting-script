@@ -321,3 +321,61 @@ export async function translateScene(scene: SceneText): Promise<SceneText> {
     }),
   };
 }
+
+// ---------- listening to the actor (script learning, "the app listens" mode) ----------
+
+/**
+ * The model that turns the actor's voice into text: a fast, cheap one by default (Flash-Lite does not think
+ * before answering, so the reply comes quickly). GEMINI_LISTEN_MODEL overrides it.
+ */
+const listenModel = () => (process.env.GEMINI_LISTEN_MODEL || 'gemini-flash-lite-latest').trim().replace(/^models\//, '');
+
+const LISTEN_SYSTEM = `You transcribe a short recording of an actor rehearsing one line of a scene.
+Write exactly the words that are heard, in the language they are spoken, without vowel marks.
+You are given the line the actor is trying to say only so that you spell its words the same way when they are said.
+Never add words that are not heard, never complete the line, and never correct what the actor said.
+If nothing is said, return an empty text.`;
+
+/** What the actor said in a short WAV recording. `expected` is the line they are rehearsing. */
+export async function transcribe(wavBase64: string, expected: string): Promise<string> {
+  if (!key()) throw new HttpError(503, 'not_configured', 'Listening is not set up (GEMINI_API_KEY is missing).');
+  const ask = (name: string) =>
+    fetch(`${BASE}/models/${name}:generateContent`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(20_000),
+      headers: { 'x-goog-api-key': key(), 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: LISTEN_SYSTEM }] },
+        contents: [{ role: 'user', parts: [{ text: `The line: ${expected}` }, { inlineData: { mimeType: 'audio/wav', data: wavBase64 } }] }],
+        generationConfig: {
+          temperature: 0,
+          maxOutputTokens: 1024,
+          responseMimeType: 'application/json',
+          responseSchema: { type: 'OBJECT', properties: { text: { type: 'STRING' } }, required: ['text'] },
+        },
+      }),
+    });
+  let name = listenModel();
+  let res: Response;
+  try {
+    res = await ask(name);
+    // the default model is not offered to this key: use the one the rest of the app uses
+    if (res.status === 404 && !process.env.GEMINI_LISTEN_MODEL) res = await ask((name = await model()));
+  } catch (e) {
+    throw new HttpError(504, 'ai_timeout', `Could not reach Gemini: ${e instanceof Error ? e.message : e}`);
+  }
+  if (!res.ok) {
+    const detail = ((await res.json().catch(() => null)) as { error?: { message?: string } } | null)?.error?.message ?? '';
+    console.error('Gemini listen error', res.status, name, detail);
+    throw new HttpError(res.status === 429 ? 429 : 502, res.status === 429 ? 'ai_busy' : 'ai_failed', `Gemini failed (${res.status}).`);
+  }
+  const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; usageMetadata?: UsageMeta };
+  await meter(name, 'listen', body.usageMetadata);
+  const text = (body.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+  try {
+    const parsed = JSON.parse(text) as { text?: unknown };
+    return typeof parsed.text === 'string' ? parsed.text.trim() : '';
+  } catch {
+    return '';
+  }
+}

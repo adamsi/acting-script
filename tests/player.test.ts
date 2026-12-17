@@ -168,11 +168,11 @@ describe('Chubbuck worksheet', () => {
   });
 });
 
-describe('loop playback (hands free)', () => {
+describe('straight-through playback (hands free)', () => {
   const k: Kind[] = ['other', 'mine', 'silent', 'mine'];
   const go = (mode: 'loop_both' | 'loop_other', s: PState, ...evs: PlayerEvent[]) => evs.reduce((st, ev) => reduce(k, st, ev, mode), s);
 
-  it('both speakers: plays every line without a tap and starts over at the end', () => {
+  it('both speakers: plays every line without a tap and stops at the end', () => {
     let s = start(k, 0, 'loop_both');
     expect(s).toMatchObject({ idx: 0, phase: 'speaking' });
     s = go('loop_both', s, 'ended');
@@ -180,9 +180,8 @@ describe('loop playback (hands free)', () => {
     s = go('loop_both', s, 'ended');
     expect(s).toMatchObject({ idx: 2, phase: 'pausing' });
     s = go('loop_both', s, 'ended', 'ended');
-    expect(s).toMatchObject({ idx: 4, phase: 'restarting' });
-    s = go('loop_both', s, 'ended');
-    expect(s).toMatchObject({ idx: 0, phase: 'speaking' });
+    expect(s).toMatchObject({ idx: 4, phase: 'done' });
+    expect(go('loop_both', s, 'ended')).toBe(s);
   });
 
   it('other speaker only: my lines are a silence that ends by itself', () => {
@@ -191,11 +190,19 @@ describe('loop playback (hands free)', () => {
     s = go('loop_other', s, 'ended', 'ended');
     expect(s).toMatchObject({ idx: 3, phase: 'pausing' });
     s = go('loop_other', s, 'ended');
-    expect(s.phase).toBe('restarting');
-    expect(go('loop_other', s, 'tap')).toMatchObject({ idx: 0, phase: 'speaking' }); // a tap skips the beat
+    expect(s.phase).toBe('done');
   });
 
-  it('a recording that cannot play does not stop the loop', () => {
+  it('listen mode waits on my lines like tap mode', () => {
+    let s = start(k, 0, 'listen');
+    expect(s).toMatchObject({ idx: 0, phase: 'speaking' });
+    s = reduce(k, s, 'ended', 'listen');
+    expect(s).toMatchObject({ idx: 1, phase: 'waiting' });
+    expect(reduce(k, s, 'ended', 'listen')).toBe(s);
+    expect(reduce(k, s, 'tap', 'listen')).toMatchObject({ idx: 2, phase: 'pausing' });
+  });
+
+  it('a recording that cannot play does not stop the scene', () => {
     const s = go('loop_both', start(k, 0, 'loop_both'), 'fail');
     expect(s).toMatchObject({ idx: 0, phase: 'pausing' });
     expect(go('loop_both', s, 'ended')).toMatchObject({ idx: 1, phase: 'speaking' });

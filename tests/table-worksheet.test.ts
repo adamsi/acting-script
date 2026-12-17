@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { buildChubbuckDocx } from '../lib/chubbuck';
 
 describe('Chubbuck worksheet file', () => {
-  it('has the box, then a table with the columns in order, no lines between speeches and no page break', async () => {
+  it('has the box, then a table with the columns in order, no lines between speeches, and the table starts on page 2', async () => {
     const file = await buildChubbuckDocx({
       title: 'קפה של בוקר',
       author: 'נועה לוי',
@@ -28,6 +28,8 @@ describe('Chubbuck worksheet file', () => {
     // Only the header row has top lines; the last row closes the table; nothing between speeches.
     expect(table.match(/<w:top w:val="single"/g)).toHaveLength(5);
     expect(table.match(/<w:bottom w:val="single"/g)).toHaveLength(10);
-    expect(xml).not.toContain('pageBreakBefore');
+    // The general questions fill page 1 alone: one page break, before the work table.
+    expect(xml.match(/pageBreakBefore/g)).toHaveLength(1);
+    expect(xml.indexOf('pageBreakBefore')).toBeLessThan(xml.lastIndexOf('<w:tbl>'));
   });
 });

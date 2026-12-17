@@ -133,8 +133,8 @@ function Scene() {
   const own = script.recording_mode === 'own' || !aiVoices;
   /** every line the app plays (the actor's own too, when both speakers are looped) */
   const others = script.my_character_id ? script.lines.filter((l) => appSpeaks(script, l)) : [];
-  const playLabel = { tap: t('playTap'), loop_both: t('playLoopBoth'), loop_other: t('playLoopOther') };
-  const playDesc = { tap: t('playTapDesc'), loop_both: t('playLoopBothDesc'), loop_other: t('playLoopOtherDesc') };
+  const playLabel = { tap: t('playTap'), listen: t('playListen'), loop_both: t('playLoopBoth'), loop_other: t('playLoopOther') };
+  const playDesc = { tap: t('playTapDesc'), listen: t('playListenDesc'), loop_both: t('playLoopBothDesc'), loop_other: t('playLoopOtherDesc') };
   const resumeAt = script.last_line_idx > 0 && script.last_line_idx < script.lines.length ? script.last_line_idx : 0;
 
   return (

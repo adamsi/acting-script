@@ -4,10 +4,10 @@ import type { PlayMode } from './types';
 /** mine: the actor speaks it. other: the app speaks it. silent: nothing to speak (only a stage direction). */
 export type Kind = 'mine' | 'other' | 'silent';
 /**
- * speaking: app audio is playing. waiting: waiting for the actor's tap. pausing: a silence (a short beat,
- * or, in a loop, the time of a line nobody plays). restarting: the beat before a loop starts over.
+ * speaking: app audio is playing. waiting: waiting for the actor (a tap, or in listen mode their voice).
+ * pausing: a silence (a short beat, or, when played straight through, the time of a line nobody plays).
  */
-export type Phase = 'speaking' | 'waiting' | 'pausing' | 'restarting' | 'done';
+export type Phase = 'speaking' | 'waiting' | 'pausing' | 'done';
 export type PlayerEvent = 'tap' | 'ended' | 'fail' | 'back' | 'cue';
 
 export interface PState {
@@ -18,14 +18,16 @@ export interface PState {
 }
 
 function at(kinds: Kind[], idx: number, nonce: number, mode: PlayMode): PState {
-  // A loop never ends: after the last line it starts over.
-  if (idx >= kinds.length) return { idx: kinds.length, phase: mode === 'tap' ? 'done' : 'restarting', nonce };
+  if (idx >= kinds.length) return { idx: kinds.length, phase: 'done', nonce };
   const i = Math.max(0, idx);
   const k = kinds[i];
-  // My own line: wait for a tap, or (in a loop) play it / leave a silence of its length.
-  const mine: Phase = mode === 'tap' ? 'waiting' : mode === 'loop_both' ? 'speaking' : 'pausing';
+  // My own line: wait for me (a tap or my voice), or, played straight through, play it / leave a silence of its length.
+  const mine: Phase = waits(mode) ? 'waiting' : mode === 'loop_both' ? 'speaking' : 'pausing';
   return { idx: i, phase: k === 'mine' ? mine : k === 'other' ? 'speaking' : 'pausing', nonce };
 }
+
+/** The modes that stop on the actor's lines until the actor is done. */
+export const waits = (mode: PlayMode) => mode === 'tap' || mode === 'listen';
 
 export function start(kinds: Kind[], from = 0, mode: PlayMode = 'tap'): PState {
   return at(kinds, from, 1, mode);
@@ -33,18 +35,18 @@ export function start(kinds: Kind[], from = 0, mode: PlayMode = 'tap'): PState {
 
 export function reduce(kinds: Kind[], s: PState, ev: PlayerEvent, mode: PlayMode = 'tap'): PState {
   const n = s.nonce + 1;
-  const next = s.phase === 'restarting' ? 0 : s.idx + 1;
+  const next = s.idx + 1;
   switch (ev) {
     case 'tap':
       // On my line: "I finished". On another character's line: skip it.
       return s.phase === 'done' ? s : at(kinds, next, n, mode);
     case 'ended':
       // Audio / silence finished. Never auto-advances past a line that waits for the actor's tap.
-      return s.phase === 'speaking' || s.phase === 'pausing' || s.phase === 'restarting' ? at(kinds, next, n, mode) : s;
+      return s.phase === 'speaking' || s.phase === 'pausing' ? at(kinds, next, n, mode) : s;
     case 'fail':
       // Audio could not play: show the text and wait for a tap instead of getting stuck.
-      // A loop is hands free, so it leaves a silence of the line's length and goes on.
-      return s.phase === 'speaking' ? { ...s, phase: mode === 'tap' ? 'waiting' : 'pausing', nonce: n } : s;
+      // Played straight through it is hands free, so it leaves a silence of the line's length and goes on.
+      return s.phase === 'speaking' ? { ...s, phase: waits(mode) ? 'waiting' : 'pausing', nonce: n } : s;
     case 'back':
       return at(kinds, s.idx - 1, n, mode);
     case 'cue': {
