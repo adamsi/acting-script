@@ -145,7 +145,43 @@ export function oddity(text: string): number {
  * differ, and each one is consistent, so the whole document is decided at once: the way that leaves the
  * punctuation less odd wins (the order written, if it is a tie).
  */
+/**
+ * Which way the pieces of a right-to-left line are written in the file, judged by where they are drawn:
+ * 'drawn' when each piece lies to the left of the next one (the file holds them as drawn, left to right,
+ * as Chrome and other browsers write a PDF), 'read' when each lies to the right of the next (written in
+ * reading order), null when the line has a single piece or the order is mixed.
+ */
+export function writtenOrder(items: Item[]): 'drawn' | 'read' | 'ltr' | null {
+  if (!isRtlLine(items)) return null;
+  const solid = items.filter((i) => i.str.trim());
+  if (solid.length < 2) return null;
+  let up = 0;
+  let down = 0;
+  for (let k = 1; k < solid.length; k++) {
+    if (solid[k].x > solid[k - 1].x + 0.5) up++;
+    else if (solid[k].x < solid[k - 1].x - 0.5) down++;
+  }
+  if (down && !up) return 'read';
+  if (!up || down) return null;
+  // Left to right, but the sentence ends on the right ("שלום" "."): a Hebrew line in a left-to-right
+  // paragraph, which is written in reading order too. A Hebrew paragraph ends its sentence on the left.
+  const last = solid.reduce((a, b) => (b.x > a.x ? b : a)).str.trim();
+  return /^[.?!,:;…]+$/.test(last) ? 'ltr' : 'drawn';
+}
+
 export function chooseOrder(lines: Item[][], mirror: boolean): 'stream' | 'visual' {
+  // The plainest evidence first: if the file clearly holds the pieces of its Hebrew lines left to right as
+  // they are drawn, they must be read from where they are drawn. Punctuation alone cannot tell this when
+  // a line is made of whole phrases, e.g. "מה? (מבין) אה, די מצחיק." stored as "אה, די מצחיק." "(מבין)" "מה?".
+  let drawn = 0;
+  let read = 0;
+  for (const items of lines) {
+    const o = writtenOrder(items);
+    if (o === 'drawn') drawn++;
+    else if (o === 'read' || o === 'ltr') read++;
+  }
+  if (drawn >= 3 && drawn >= 4 * read) return 'visual';
+
   let stream = 0;
   let visual = 0;
   for (const items of lines) {
