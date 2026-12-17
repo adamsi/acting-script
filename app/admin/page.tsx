@@ -127,6 +127,14 @@ function Users() {
                   {u.name ? `${u.name} · ` : ''}
                   {t('usersJoined')} {date(u.createdAt)}
                   {u.worksheets !== null && ` · ${u.worksheets} ${t('usersTables')}`}
+                  {u.cost > 0 && (
+                    <>
+                      {' · '}
+                      <span data-user-cost>
+                        {t('usersCost')} <span dir="ltr">{u.cost < 0.0005 ? '<$0.001' : money(u.cost)}</span>
+                      </span>
+                    </>
+                  )}
                 </p>
               </div>
               {u.canDelete && (
@@ -144,36 +152,6 @@ function Users() {
         </button>
       )}
     </section>
-  );
-}
-
-/** Estimated cost per user this month, highest first: ten at a time. */
-function CostByUser({ users, money }: { users: UsageReport['users']; money: (n: number) => string }) {
-  const { t } = useI18n();
-  const [shown, setShown] = useState(10);
-  const list = users.filter((u) => u.totalCost > 0);
-  if (!list.length) return null;
-  return (
-    <div className="flex flex-col gap-1">
-      <h3 className="pt-1 font-bold">{t('costByUser')}</h3>
-      <ul className="flex flex-col" data-cost-users>
-        {list.slice(0, shown).map((u) => (
-          <li key={u.userId} className="flex items-center gap-3 border-b border-line py-2 last:border-0" data-cost-user={u.userId}>
-            <span className="min-w-0 flex-1 truncate" dir="ltr" title={u.email ?? u.userId}>
-              {u.email ?? u.userId}
-            </span>
-            <span className="font-bold tabular-nums" dir="ltr">
-              {u.totalCost < 0.0005 ? '<$0.001' : money(u.totalCost)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {list.length > shown && (
-        <button className="btn btn-sm self-start" onClick={() => setShown((n) => n + 10)}>
-          {t('showMore')}
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -292,7 +270,6 @@ export default function Admin() {
                       <Stat label="Gemini" value={money(usage.gemini.cost)} />
                     </div>
                   </div>
-                  <CostByUser users={usage.users} money={money} />
                   <p className="text-sm text-dim">{t('costNote')}</p>
                 </>
               )}

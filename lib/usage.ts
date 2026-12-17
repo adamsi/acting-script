@@ -143,3 +143,28 @@ export async function usageReport(settings: AppSettings, emails: (ids: string[])
   const now = new Date();
   return { gemini, totalCost, month: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString(), pricePerMillion: price, users, total, balance };
 }
+
+/**
+ * Estimated cost this month for each of these users: Inworld on the shared key (a personal key is not on
+ * the shared bill) + Gemini, priced like the month's report.
+ */
+export async function monthCostOf(userIds: string[], pricePerMillion: number): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!userIds.length) return out;
+  const sql = await db();
+  const month = sql`date_trunc('month', now() at time zone 'utc') at time zone 'utc'`;
+  const inworld = await sql`
+    select user_id, coalesce(sum(amount), 0)::int as chars from usage_events
+    where user_id = any(${userIds}::text[]) and kind in ('tts', 'preview') and not personal and created_at >= ${month}
+    group by user_id`;
+  const gemini = await sql`
+    select user_id,
+           coalesce(sum(case when created_at < ${GEMINI_PRICES[0].until}::timestamptz
+                             then input_tokens * ${GEMINI_PRICES[0].input}::float8 + output_tokens * ${GEMINI_PRICES[0].output}::float8
+                             else input_tokens * ${GEMINI_PRICES[1].input}::float8 + output_tokens * ${GEMINI_PRICES[1].output}::float8 end), 0)::float8 / 1000000 as cost
+    from gemini_usage where user_id = any(${userIds}::text[]) and created_at >= ${month}
+    group by user_id`;
+  for (const r of inworld) out.set(r.user_id as string, costOf(r.chars as number, pricePerMillion));
+  for (const r of gemini) out.set(r.user_id as string, Math.round(((out.get(r.user_id as string) ?? 0) + (r.cost as number)) * 10000) / 10000);
+  return out;
+}
