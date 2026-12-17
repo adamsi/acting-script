@@ -27,6 +27,10 @@ export interface UserUsage {
   scenes: number;
   /** estimated cost of `characters` in US dollars */
   cost: number;
+  /** estimated cost of this user's Gemini requests */
+  geminiCost: number;
+  /** Inworld (shared key only) + Gemini */
+  totalCost: number;
 }
 
 export interface UsageReport {
@@ -79,6 +83,8 @@ export async function usageReport(settings: AppSettings, emails: (ids: string[])
       previews: r.previews as number,
       scenes: r.scenes as number,
       cost: costOf(r.characters as number, price),
+      geminiCost: 0,
+      totalCost: 0,
     }))
     .sort((a, b) => b.characters - a.characters || b.recordings - a.recordings);
 
@@ -101,18 +107,64 @@ export async function usageReport(settings: AppSettings, emails: (ids: string[])
     balance = { ...settings.balance, usedSince, remaining: Math.round((settings.balance.amount - usedSince) * 10000) / 10000 };
   }
   // Gemini: every answer was metered with its tokens; each is priced by the date it was made.
-  const [g] = await sql`
-    select count(*)::int as requests,
+  const g = await sql`
+    select user_id,
+           count(*)::int as requests,
            coalesce(sum(input_tokens), 0)::bigint as input,
            coalesce(sum(output_tokens), 0)::bigint as output,
            coalesce(sum(case when created_at < ${GEMINI_PRICES[0].until}::timestamptz
                              then input_tokens * ${GEMINI_PRICES[0].input}::float8 + output_tokens * ${GEMINI_PRICES[0].output}::float8
                              else input_tokens * ${GEMINI_PRICES[1].input}::float8 + output_tokens * ${GEMINI_PRICES[1].output}::float8 end), 0)::float8 / 1000000 as cost
     from gemini_usage
-    where created_at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'`;
-  const gemini = { requests: g.requests as number, inputTokens: Number(g.input), outputTokens: Number(g.output), cost: Math.round((g.cost as number) * 10000) / 10000 };
-  const totalCost = Math.round((total.cost + gemini.cost) * 10000) / 10000;
+    where created_at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'
+    group by user_id`;
+  const round = (n: number) => Math.round(n * 10000) / 10000;
+  const gemini = {
+    requests: g.reduce((n, r) => n + (r.requests as number), 0),
+    inputTokens: g.reduce((n, r) => n + Number(r.input), 0),
+    outputTokens: g.reduce((n, r) => n + Number(r.output), 0),
+    cost: round(g.reduce((n, r) => n + (r.cost as number), 0)),
+  };
+  const totalCost = round(total.cost + gemini.cost);
+
+  // Per user: Inworld on the shared key (a personal key is not on the shared bill) + Gemini.
+  const geminiOf = new Map(g.filter((r) => r.user_id).map((r) => [r.user_id as string, r.cost as number]));
+  const byUser = new Map(users.map((u) => [u.userId, u]));
+  const onlyGemini = [...geminiOf.keys()].filter((id) => !byUser.has(id));
+  const moreEmails = onlyGemini.length ? await emails(onlyGemini) : new Map<string, string>();
+  for (const id of onlyGemini)
+    users.push({ userId: id, email: moreEmails.get(id) ?? null, characters: 0, personalCharacters: 0, recordings: 0, previews: 0, scenes: 0, cost: 0, geminiCost: 0, totalCost: 0 });
+  for (const u of users) {
+    u.geminiCost = round(geminiOf.get(u.userId) ?? 0);
+    u.totalCost = round(u.cost + u.geminiCost);
+  }
+  users.sort((a, b) => b.totalCost - a.totalCost);
 
   const now = new Date();
   return { gemini, totalCost, month: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString(), pricePerMillion: price, users, total, balance };
+}
+
+/**
+ * Estimated cost this month for each of these users: Inworld on the shared key (a personal key is not on
+ * the shared bill) + Gemini, priced like the month's report.
+ */
+export async function monthCostOf(userIds: string[], pricePerMillion: number): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!userIds.length) return out;
+  const sql = await db();
+  const month = sql`date_trunc('month', now() at time zone 'utc') at time zone 'utc'`;
+  const inworld = await sql`
+    select user_id, coalesce(sum(amount), 0)::int as chars from usage_events
+    where user_id = any(${userIds}::text[]) and kind in ('tts', 'preview') and not personal and created_at >= ${month}
+    group by user_id`;
+  const gemini = await sql`
+    select user_id,
+           coalesce(sum(case when created_at < ${GEMINI_PRICES[0].until}::timestamptz
+                             then input_tokens * ${GEMINI_PRICES[0].input}::float8 + output_tokens * ${GEMINI_PRICES[0].output}::float8
+                             else input_tokens * ${GEMINI_PRICES[1].input}::float8 + output_tokens * ${GEMINI_PRICES[1].output}::float8 end), 0)::float8 / 1000000 as cost
+    from gemini_usage where user_id = any(${userIds}::text[]) and created_at >= ${month}
+    group by user_id`;
+  for (const r of inworld) out.set(r.user_id as string, costOf(r.chars as number, pricePerMillion));
+  for (const r of gemini) out.set(r.user_id as string, Math.round(((out.get(r.user_id as string) ?? 0) + (r.cost as number)) * 10000) / 10000);
+  return out;
 }

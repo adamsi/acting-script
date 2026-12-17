@@ -127,6 +127,14 @@ function Users() {
                   {u.name ? `${u.name} · ` : ''}
                   {t('usersJoined')} {date(u.createdAt)}
                   {u.worksheets !== null && ` · ${u.worksheets} ${t('usersTables')}`}
+                  {u.cost > 0 && (
+                    <>
+                      {' · '}
+                      <span data-user-cost>
+                        {t('usersCost')} <span dir="ltr">{u.cost < 0.0005 ? '<$0.001' : money(u.cost)}</span>
+                      </span>
+                    </>
+                  )}
                 </p>
               </div>
               {u.canDelete && (
@@ -232,10 +240,10 @@ export default function Admin() {
               <p className="leading-relaxed text-dim">{t('adminVowelsDesc')}</p>
             </section>
 
-            <section className="card flex flex-col gap-4 p-5" aria-label={t('usageTitle')}>
+            <section className="card flex flex-col gap-4 p-5" aria-label={t('costTitle')}>
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-2xl font-bold">{t('usageTitle')}</h2>
+                  <h2 className="text-2xl font-bold">{t('costTitle')}</h2>
                   {usage && (
                     <p className="mt-1 text-dim">
                       {t('usageSince')} {date(usage.month)}
@@ -250,33 +258,19 @@ export default function Admin() {
                 <Status />
               ) : (
                 <>
-                  <div className="rounded-2xl bg-mine/15 p-4" data-total-cost>
-                    <p className="font-semibold text-dim">{t('usageTotalCost')}</p>
-                    <p className="mt-1 text-4xl font-bold tabular-nums" dir="ltr">
-                      {money(usage.totalCost)}
-                    </p>
-                    <p className="mt-1 text-sm text-dim">
-                      <span dir="ltr" className="inline-block">Inworld {money(usage.total.cost)}</span> · <span dir="ltr" className="inline-block">Gemini {money(usage.gemini.cost)}</span>
-                    </p>
+                  <div className="grid grid-cols-3 gap-2" data-total-cost>
+                    <div className="col-span-3 rounded-xl bg-mine/15 p-3">
+                      <p className="text-sm text-dim">{t('costTotal')}</p>
+                      <p className="text-3xl font-bold tabular-nums" dir="ltr">
+                        {money(usage.totalCost)}
+                      </p>
+                    </div>
+                    <div className="col-span-3 grid grid-cols-2 gap-2">
+                      <Stat label="Inworld" value={money(usage.total.cost)} />
+                      <Stat label="Gemini" value={money(usage.gemini.cost)} />
+                    </div>
                   </div>
-
-                  <h3 className="pt-2 text-lg font-bold">{t('usageInworld')}</h3>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Stat label={t('usageCost')} value={money(usage.total.cost)} />
-                    <Stat label={t('usageChars')} value={num(usage.total.characters)} />
-                    <Stat label={t('usageRecordings')} value={num(usage.total.recordings)} />
-                    <Stat label={t('usageScenes')} value={num(usage.total.scenes)} />
-                  </div>
-                  <p className="text-sm leading-relaxed text-dim">{t('usageNote')}</p>
-
-                  <h3 className="pt-2 text-lg font-bold">{t('usageGemini')}</h3>
-                  <div className="grid grid-cols-2 gap-2" data-gemini>
-                    <Stat label={t('usageCost')} value={money(usage.gemini.cost)} />
-                    <Stat label={t('usageRequests')} value={num(usage.gemini.requests)} />
-                    <Stat label={t('usageInputTokens')} value={num(usage.gemini.inputTokens)} />
-                    <Stat label={t('usageOutputTokens')} value={num(usage.gemini.outputTokens)} />
-                  </div>
-                  <p className="text-sm leading-relaxed text-dim">{t('usageGeminiNote')}</p>
+                  <p className="text-sm text-dim">{t('costNote')}</p>
                 </>
               )}
             </section>

@@ -1,3 +1,5 @@
+import { getSettings } from './settings';
+import { monthCostOf } from './usage';
 import { clerkClient } from '@clerk/nextjs/server';
 import { db } from './db';
 import { HttpError } from './errors';
@@ -13,6 +15,8 @@ export interface AdminUser {
   /** saved worksheets; null for admin accounts, whose count is not shown */
   worksheets: number | null;
   admin: boolean;
+  /** estimated cost of this user's AI use this month (US dollars) */
+  cost: number;
   /** the admin's own account and the other admin accounts cannot be deleted from the panel */
   canDelete: boolean;
 }
@@ -39,6 +43,7 @@ export async function listUsers(me: string, q: string, offset: number): Promise<
       select user_id, count(*)::int as n from worksheets where user_id = any(${ids}::text[]) group by user_id`;
     for (const r of rows) counts.set(r.user_id as string, r.n as number);
   }
+  const costs = await monthCostOf(ids, (await getSettings()).pricePerMillion).catch(() => new Map<string, number>());
   const users = page.data.map((u) => {
     const admin = u.emailAddresses.some((e) => isAdminEmail(e.emailAddress));
     const primary = u.emailAddresses.find((e) => e.id === u.primaryEmailAddressId) ?? u.emailAddresses[0];
@@ -50,6 +55,7 @@ export async function listUsers(me: string, q: string, offset: number): Promise<
       lastSignInAt: u.lastSignInAt ? new Date(u.lastSignInAt).toISOString() : null,
       worksheets: admin ? null : (counts.get(u.id) ?? 0),
       admin,
+      cost: costs.get(u.id) ?? 0,
       canDelete: u.id !== me && !admin,
     };
   });
