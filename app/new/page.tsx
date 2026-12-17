@@ -190,8 +190,9 @@ export default function NewScene() {
           <div className="flex flex-col gap-3" role="radiogroup" aria-label={t('choosePlayMode')}>
             <p className="text-xl font-semibold">{t('choosePlayMode')}</p>
             <ModeCard selected={playMode === 'tap'} onSelect={() => setPlayMode('tap')} icon="👆" title={t('playTap')} desc={t('playTapDesc')} />
-            <ModeCard selected={playMode === 'loop_both'} onSelect={() => setPlayMode('loop_both')} icon="🔁" title={t('playLoopBoth')} desc={t('playLoopBothDesc')} />
+            <ModeCard selected={playMode === 'listen'} onSelect={() => setPlayMode('listen')} icon="🎙" title={t('playListen')} desc={t('playListenDesc')} />
             <ModeCard selected={playMode === 'loop_other'} onSelect={() => setPlayMode('loop_other')} icon="🎧" title={t('playLoopOther')} desc={t('playLoopOtherDesc')} />
+            <ModeCard selected={playMode === 'loop_both'} onSelect={() => setPlayMode('loop_both')} icon="⏩" title={t('playLoopBoth')} desc={t('playLoopBothDesc')} />
           </div>
         )}
 

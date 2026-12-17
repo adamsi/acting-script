@@ -37,10 +37,19 @@ there are two tools:
    user's own voice. With own voice, a recorder goes through the other characters' lines one by one
    (record, listen, record again, save). Recordings are stored in the database and are created once;
    Play never re-creates them.
-4. **Play**: the current line is shown zoomed in, words are highlighted as they are spoken, upcoming
-   lines are listed below. On your line the app waits for a tap / Enter / Space.
+4. **Play**: the scene is shown as a printed script page (bold names, indented speeches, stage directions
+   across the page) that scrolls with the scene. Your own lines are marked in yellow, like a highlighter;
+   the speech being said has a bar beside it and its words turn from grey to black as they are spoken.
+   How the scene goes on after your line depends on the play mode:
+   - **At my own pace** (default): the app waits for a tap on the screen / Enter / Space.
+   - **The app listens to me**: say your line out loud and the scene goes on by itself. The microphone is
+     open only on your lines; at every pause what you said is sent to `/api/listen`, Gemini (Flash-Lite by
+     default, `GEMINI_LISTEN_MODEL` to change it) turns it into text, and it is compared with the line
+     (`lib/listen.ts`). Without Gemini the scene goes on at your first pause. A tap still works.
+   - **Non-stop – the other speaker only / both speakers**: the scene plays straight through once,
+     without stopping; your lines are a silence of their length, or are played too.
 
-Extras: start from any line, continue where you stopped, memorize mode (hides your lines),
+Extras: start from any line, continue where you stopped, memorize mode (hides your lines; peek at the current one),
 speech speed, replay last cue, pause, change who you are, switch between AI and own recordings,
 edit lines, re-record a line or all lines, open the original file.
 
