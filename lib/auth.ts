@@ -1,3 +1,4 @@
+import { requestUser } from './request-user';
 import { auth } from '@clerk/nextjs/server';
 import { HttpError } from './errors';
 
@@ -15,7 +16,8 @@ export function route<P = Record<string, string>>(
     try {
       const { userId } = await auth();
       if (!userId) return json({ error: 'unauthorized', code: 'unauthorized' }, 401);
-      return await fn(req, await ctx.params, userId);
+      const params = await ctx.params;
+      return await requestUser.run({ userId }, () => fn(req, params, userId));
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message, code: e.code, data: e.data }, e.status);
       console.error(e);

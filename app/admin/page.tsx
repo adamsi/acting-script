@@ -147,6 +147,36 @@ function Users() {
   );
 }
 
+/** Estimated cost per user this month, highest first: ten at a time. */
+function CostByUser({ users, money }: { users: UsageReport['users']; money: (n: number) => string }) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(10);
+  const list = users.filter((u) => u.totalCost > 0);
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <h3 className="pt-1 font-bold">{t('costByUser')}</h3>
+      <ul className="flex flex-col" data-cost-users>
+        {list.slice(0, shown).map((u) => (
+          <li key={u.userId} className="flex items-center gap-3 border-b border-line py-2 last:border-0" data-cost-user={u.userId}>
+            <span className="min-w-0 flex-1 truncate" dir="ltr" title={u.email ?? u.userId}>
+              {u.email ?? u.userId}
+            </span>
+            <span className="font-bold tabular-nums" dir="ltr">
+              {u.totalCost < 0.0005 ? '<$0.001' : money(u.totalCost)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {list.length > shown && (
+        <button className="btn btn-sm self-start" onClick={() => setShown((n) => n + 10)}>
+          {t('showMore')}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Admin panel: only for the accounts listed in EXTENDED_LIMIT_EMAILS (the server checks). */
 export default function Admin() {
   const { t, lang } = useI18n();
@@ -232,10 +262,10 @@ export default function Admin() {
               <p className="leading-relaxed text-dim">{t('adminVowelsDesc')}</p>
             </section>
 
-            <section className="card flex flex-col gap-4 p-5" aria-label={t('usageTitle')}>
+            <section className="card flex flex-col gap-4 p-5" aria-label={t('costTitle')}>
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-2xl font-bold">{t('usageTitle')}</h2>
+                  <h2 className="text-2xl font-bold">{t('costTitle')}</h2>
                   {usage && (
                     <p className="mt-1 text-dim">
                       {t('usageSince')} {date(usage.month)}
@@ -250,33 +280,20 @@ export default function Admin() {
                 <Status />
               ) : (
                 <>
-                  <div className="rounded-2xl bg-mine/15 p-4" data-total-cost>
-                    <p className="font-semibold text-dim">{t('usageTotalCost')}</p>
-                    <p className="mt-1 text-4xl font-bold tabular-nums" dir="ltr">
-                      {money(usage.totalCost)}
-                    </p>
-                    <p className="mt-1 text-sm text-dim">
-                      <span dir="ltr" className="inline-block">Inworld {money(usage.total.cost)}</span> · <span dir="ltr" className="inline-block">Gemini {money(usage.gemini.cost)}</span>
-                    </p>
+                  <div className="grid grid-cols-3 gap-2" data-total-cost>
+                    <div className="col-span-3 rounded-xl bg-mine/15 p-3">
+                      <p className="text-sm text-dim">{t('costTotal')}</p>
+                      <p className="text-3xl font-bold tabular-nums" dir="ltr">
+                        {money(usage.totalCost)}
+                      </p>
+                    </div>
+                    <div className="col-span-3 grid grid-cols-2 gap-2">
+                      <Stat label="Inworld" value={money(usage.total.cost)} />
+                      <Stat label="Gemini" value={money(usage.gemini.cost)} />
+                    </div>
                   </div>
-
-                  <h3 className="pt-2 text-lg font-bold">{t('usageInworld')}</h3>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Stat label={t('usageCost')} value={money(usage.total.cost)} />
-                    <Stat label={t('usageChars')} value={num(usage.total.characters)} />
-                    <Stat label={t('usageRecordings')} value={num(usage.total.recordings)} />
-                    <Stat label={t('usageScenes')} value={num(usage.total.scenes)} />
-                  </div>
-                  <p className="text-sm leading-relaxed text-dim">{t('usageNote')}</p>
-
-                  <h3 className="pt-2 text-lg font-bold">{t('usageGemini')}</h3>
-                  <div className="grid grid-cols-2 gap-2" data-gemini>
-                    <Stat label={t('usageCost')} value={money(usage.gemini.cost)} />
-                    <Stat label={t('usageRequests')} value={num(usage.gemini.requests)} />
-                    <Stat label={t('usageInputTokens')} value={num(usage.gemini.inputTokens)} />
-                    <Stat label={t('usageOutputTokens')} value={num(usage.gemini.outputTokens)} />
-                  </div>
-                  <p className="text-sm leading-relaxed text-dim">{t('usageGeminiNote')}</p>
+                  <CostByUser users={usage.users} money={money} />
+                  <p className="text-sm text-dim">{t('costNote')}</p>
                 </>
               )}
             </section>

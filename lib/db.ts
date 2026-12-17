@@ -98,6 +98,7 @@ create table if not exists gemini_usage (
   input_tokens int not null default 0,
   output_tokens int not null default 0
 );
+alter table gemini_usage add column if not exists user_id text not null default '';
 create index if not exists gemini_usage_time_idx on gemini_usage(created_at);
 create table if not exists ai_cache (
   key text primary key,

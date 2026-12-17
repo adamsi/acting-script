@@ -16,8 +16,9 @@ async function meter(model: string, purpose: string, u: UsageMeta | undefined) {
   try {
     const { db } = await import('./db');
     const sql = await db();
-    await sql`insert into gemini_usage (model, purpose, input_tokens, output_tokens)
-              values (${model}, ${purpose}, ${u.promptTokenCount ?? 0}, ${(u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0)})`;
+    const { currentUserId } = await import('./request-user');
+    await sql`insert into gemini_usage (user_id, model, purpose, input_tokens, output_tokens)
+              values (${currentUserId()}, ${model}, ${purpose}, ${u.promptTokenCount ?? 0}, ${(u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0)})`;
   } catch (e) {
     console.error('could not record Gemini usage', e);
   }
