@@ -106,4 +106,15 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .field { box-sizing: border-box; min-width: 0; max-width: 100%; }
 
 /* Script learning: the scene is shown like a printed script. */
-.paper { font-family: "DejaVu Sans", "Arial Hebrew", Arial, "Noto Sans Hebrew", sans-serif; }
+/* Always a white page, also in the dark theme: the colours are set back to the white theme's inside it. */
+.paper {
+  font-family: "DejaVu Sans", "Arial Hebrew", Arial, "Noto Sans Hebrew", sans-serif;
+  --color-bg: #ffffff;
+  --color-card: #f4f5f7;
+  --color-card2: #e8eaef;
+  --color-line: #d3d7df;
+  --color-ink: #14161b;
+  --color-dim: #5a6070;
+  --color-emerald-400: #047857;
+  color-scheme: light;
+}
