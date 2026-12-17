@@ -85,7 +85,7 @@ describe('how odd the punctuation of a line is', () => {
 });
 
 // Browsers (Chrome / Skia) write the phrases of a Hebrew line left to right, as they are drawn, each
-// phrase in reading order inside: "מה? (מבין) אה, די מצחיק." is stored as "אה, די מצחיק." "(" "מבין" ")" "מה?".
+// phrase in reading order inside: "איפה? (מחייכת) בבית, כמובן." is stored as "בבית, כמובן." "(" "מחייכת" ")" "איפה?".
 describe('a PDF a browser saved: phrases stored as drawn', () => {
   /** pieces side by side, left to right, with no gap between them */
   const row = (strs: string[]) => {
@@ -96,7 +96,7 @@ describe('a PDF a browser saved: phrases stored as drawn', () => {
       return p;
     });
   };
-  const drawnLine = row(['אה, די מצחיק.', ' ', '(', 'מבין', ')', ' ', 'מה?']);
+  const drawnLine = row(['בבית, כמובן.', ' ', '(', 'מחייכת', ')', ' ', 'איפה?']);
   // the same line written in reading order: from the right, and each bracket as the character it is
   const readLine = [...drawnLine].reverse().map((p) => ({ ...p, str: p.str === '(' ? ')' : p.str === ')' ? '(' : p.str }));
   // a Hebrew sentence in a left-to-right paragraph: written in reading order, its full stop on the right
@@ -112,7 +112,7 @@ describe('a PDF a browser saved: phrases stored as drawn', () => {
 
   it('a document whose Hebrew lines are stored as drawn is read from where they are drawn', () => {
     expect(chooseOrder([drawnLine, drawnLine, drawnLine], true)).toBe('visual');
-    expect(joinVisual(drawnLine, true)).toBe('מה? (מבין) אה, די מצחיק.');
+    expect(joinVisual(drawnLine, true)).toBe('איפה? (מחייכת) בבית, כמובן.');
   });
 
   it('a document stored in reading order, or left-to-right paragraphs, are not turned around', () => {

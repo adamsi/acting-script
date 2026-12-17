@@ -172,7 +172,7 @@ export function writtenOrder(items: Item[]): 'drawn' | 'read' | 'ltr' | null {
 export function chooseOrder(lines: Item[][], mirror: boolean): 'stream' | 'visual' {
   // The plainest evidence first: if the file clearly holds the pieces of its Hebrew lines left to right as
   // they are drawn, they must be read from where they are drawn. Punctuation alone cannot tell this when
-  // a line is made of whole phrases, e.g. "מה? (מבין) אה, די מצחיק." stored as "אה, די מצחיק." "(מבין)" "מה?".
+  // a line is made of whole phrases, e.g. "איפה? (מחייכת) בבית, כמובן." stored as "בבית, כמובן." "(מחייכת)" "איפה?".
   let drawn = 0;
   let read = 0;
   for (const items of lines) {
