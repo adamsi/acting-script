@@ -1,7 +1,7 @@
 'use client';
 import { useAuth, useUser } from '@clerk/nextjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AGREEMENT, AGREEMENT_TITLE, israelYear, type AgreementStatus } from '@/lib/agreement-text';
+import { AGREEMENT, AGREEMENT_TITLE, agreementYear, type AgreementStatus } from '@/lib/agreement-text';
 import { validEmail } from '@/lib/class-photo-core';
 import { api, useConfig } from '@/lib/client';
 import { useI18n } from '@/lib/i18n';
@@ -180,7 +180,7 @@ export default function Agreement() {
 
   const bar = <TopBar title={t('toolAgreement')} back="/" />;
   if (!data) return <>{bar}<Status error={loadError || undefined} onRetry={load} /></>;
-  const year = israelYear();
+  const year = agreementYear();
 
   return (
     <>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agreementStatus, agreementText, israelYear } from '../lib/agreement-text';
+import { agreementStatus, agreementText, agreementYear, israelYear } from '../lib/agreement-text';
 
 const day = 86_400_000;
 
@@ -35,5 +35,14 @@ describe('participation agreement', () => {
     expect(agreementStatus({ signedThisYear: false, joinedAt, now: new Date('2027-01-09T10:00:00Z'), admin: false }).blocked).toBe(true);
     // New Year's Eve at 23:30 in Israel is already the new year there
     expect(israelYear(new Date('2026-12-31T22:30:00Z'))).toBe(2027);
+  });
+
+  it('signs next year\'s agreement from the 20th of December, without locking anyone before January', () => {
+    expect(agreementYear(new Date('2026-12-19T10:00:00Z'))).toBe(2026);
+    expect(agreementYear(new Date('2026-12-26T10:00:00Z'))).toBe(2027);
+    expect(agreementYear(new Date('2027-01-05T10:00:00Z'))).toBe(2027);
+    const dec26 = agreementStatus({ signedThisYear: false, joinedAt: new Date('2025-05-01T10:00:00Z'), now: new Date('2026-12-26T10:00:00Z'), admin: false });
+    expect(dec26.blocked).toBe(false);
+    expect(dec26.deadline).toBe('2027-01-07T22:00:00.000Z');
   });
 });

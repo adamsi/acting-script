@@ -1,5 +1,5 @@
 import { clerkClient } from '@clerk/nextjs/server';
-import { agreementStatus, agreementText, israelYear, type AgreementStatus } from './agreement-text';
+import { agreementStatus, agreementText, agreementYear, type AgreementStatus } from './agreement-text';
 import { validEmail } from './class-photo-core';
 import { db } from './db';
 import { HttpError } from './errors';
@@ -47,7 +47,7 @@ async function joinedAt(userId: string): Promise<Date> {
 /** Whether this account has signed this year, and by when it must. */
 export async function statusOf(userId: string, admin?: boolean): Promise<AgreementStatus> {
   const sql = await db();
-  const [signed] = await sql`select 1 from agreements where user_id = ${userId} and year = ${israelYear()} limit 1`;
+  const [signed] = await sql`select 1 from agreements where user_id = ${userId} and year = ${agreementYear()} limit 1`;
   return agreementStatus({ signedThisYear: !!signed, joinedAt: await joinedAt(userId), now: new Date(), admin: admin ?? (await isAdmin(userId)) });
 }
 
@@ -56,7 +56,7 @@ export async function myAgreement(userId: string): Promise<{ status: AgreementSt
   const sql = await db();
   const [r] = await sql`
     select id, user_id, year, name, id_number, phone, address, email, signed_at from agreements
-    where user_id = ${userId} and year = ${israelYear()} order by signed_at desc limit 1`;
+    where user_id = ${userId} and year = ${agreementYear()} order by signed_at desc limit 1`;
   return { status: await statusOf(userId), signed: r ? row(r) : null };
 }
 
@@ -80,7 +80,7 @@ export async function signAgreement(userId: string, body: Record<string, unknown
   const sql = await db();
   const [r] = await sql`
     insert into agreements (user_id, year, name, id_number, phone, address, email, signature, text)
-    values (${userId}, ${israelYear()}, ${name}, ${idNumber}, ${phone}, ${address}, ${email}, ${signature}, ${agreementText()})
+    values (${userId}, ${agreementYear()}, ${name}, ${idNumber}, ${phone}, ${address}, ${email}, ${signature}, ${agreementText()})
     returning id, user_id, year, name, id_number, phone, address, email, signed_at`;
   return row(r);
 }
@@ -109,7 +109,7 @@ export async function allUsers(): Promise<{ id: string; name: string; email: str
 }
 
 /** Admins: this year's signed agreements with the signatures, and the accounts that have not signed yet. */
-export async function agreementsReport(userId: string, year = israelYear()): Promise<{ year: number; signed: SignedAgreement[]; unsigned: UnsignedUser[] }> {
+export async function agreementsReport(userId: string, year = agreementYear()): Promise<{ year: number; signed: SignedAgreement[]; unsigned: UnsignedUser[] }> {
   if (!(await isAdmin(userId))) throw new HttpError(403, 'forbidden', 'Admins only.');
   const sql = await db();
   const rows = await sql`select * from agreements where year = ${year} order by signed_at desc`;
@@ -117,7 +117,7 @@ export async function agreementsReport(userId: string, year = israelYear()): Pro
   const signedIds = new Set(signed.map((s) => s.userId));
   const now = new Date();
   const unsigned: UnsignedUser[] = [];
-  if (year === israelYear()) {
+  if (year === agreementYear()) {
     for (const u of await allUsers()) {
       if (signedIds.has(u.id)) continue;
       const st = agreementStatus({ signedThisYear: false, joinedAt: u.createdAt, now, admin: false });
@@ -130,6 +130,6 @@ export async function agreementsReport(userId: string, year = israelYear()): Pro
 /** Accounts that have not signed this year: name and email, for the January reminder. */
 export async function unsignedEmails(): Promise<{ name: string; email: string }[]> {
   const sql = await db();
-  const signed = new Set((await sql`select user_id from agreements where year = ${israelYear()}`).map((r) => r.user_id as string));
+  const signed = new Set((await sql`select user_id from agreements where year = ${agreementYear()}`).map((r) => r.user_id as string));
   return (await allUsers()).filter((u) => u.email && !signed.has(u.id)).map((u) => ({ name: u.name, email: u.email }));
 }

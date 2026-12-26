@@ -89,7 +89,7 @@ export const AGREEMENT_LAUNCH = new Date('2026-12-10T00:00:00+02:00');
 export const GRACE_DAYS = 7;
 
 export interface AgreementStatus {
-  /** signed for this calendar year */
+  /** signed for the agreement's year (see agreementYear) */
   signed: boolean;
   /** when booking rehearsals is locked if not signed (ISO) */
   deadline: string;
@@ -110,5 +110,17 @@ export function agreementStatus(o: { signedThisYear: boolean; joinedAt: Date; no
 /** This year on the studio's clock. */
 export const israelYear = (now = new Date()) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', year: 'numeric' }).format(now));
 
-/** Midnight of the 1st of January in Israel (Israel is UTC+2 in winter). */
-export const israelYearStart = (now = new Date()) => new Date(Date.UTC(israelYear(now), 0, 1) - 2 * 3_600_000);
+/** From this day of December the agreement signed is next year's, so it can be signed before January comes. */
+export const NEXT_YEAR_FROM_DECEMBER = 20;
+
+/** The year of the agreement signed now: this year on the studio's clock, or next year from the 20th of December. */
+export function agreementYear(now = new Date()): number {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now).map((x) => [x.type, x.value])
+  );
+  const year = Number(p.year);
+  return Number(p.month) === 12 && Number(p.day) >= NEXT_YEAR_FROM_DECEMBER ? year + 1 : year;
+}
+
+/** Midnight of the 1st of January of the agreement's year in Israel (Israel is UTC+2 in winter). */
+export const israelYearStart = (now = new Date()) => new Date(Date.UTC(agreementYear(now), 0, 1) - 2 * 3_600_000);
