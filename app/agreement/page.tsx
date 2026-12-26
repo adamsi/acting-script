@@ -190,6 +190,7 @@ export default function Agreement() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-wide.jpg" alt="צ׳בק" width={360} height={235} className="h-20 w-auto rounded-xl shadow-lg shadow-black/20" />
           <h2 className="text-brand text-2xl font-bold">{AGREEMENT_TITLE}</h2>
+          <p className="-mt-2 text-lg font-bold text-dim">לשנת {data.signed?.year ?? year}</p>
         </div>
 
         {config?.admin && (
@@ -214,7 +215,7 @@ export default function Agreement() {
               <p className="text-dim">
                 {data.signed.name} · {when(data.signed.signedAt)}
               </p>
-              <p className="text-sm text-dim">בינואר הבא תתבקש/י לחתום שוב, לשנה החדשה.</p>
+              <p className="text-sm text-dim">לקראת שנת {data.signed.year + 1} תתבקש/י לחתום שוב.</p>
             </div>
             <button className="btn btn-sm self-start" aria-expanded={showText} onClick={() => setShowText(!showText)}>
               {showText ? 'הסתרת ההסכם ▴' : 'הצגת ההסכם ▾'}
