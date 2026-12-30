@@ -10,7 +10,10 @@ import Select from '@/components/Select';
 import { Page, ProgressCard, Stepper, TopBar } from '@/components/ui';
 
 /** The shared folder that holds the scene library. */
-const DRIVE_URL = 'https://drive.google.com/drive/folders/1QGOSWQwotqiTN-d6cqKQK31gLVcYgFWK';
+/** The scene library: the studio's "סצינות 2027" folder. Scenes are not added there directly but sent to SCENES_EMAIL. */
+const DRIVE_URL = 'https://drive.google.com/drive/folders/1P3NUkdwQNmrHod9FpQcm0R50QFQ4gnc2';
+const SCENES_EMAIL = 'Chubbuckisrael@gmail.com';
+const mailto = (subject: string) => `mailto:${SCENES_EMAIL}?subject=${encodeURIComponent(subject)}`;
 const MAX_BYTES = 4 * 1024 * 1024;
 /** A scanned PDF goes to the AI as it is: at most this big (the request has to stay under the server's limit). */
 const MAX_SCAN_BYTES = 3 * 1024 * 1024;
@@ -56,7 +59,7 @@ export default function Scenes() {
   /** the scene as it was before translating, to go back to */
   const [original, setOriginal] = useState<Draft | null>(null);
   const [error, setError] = useState('');
-  const [file, setFile] = useState<{ url: string; name: string } | null>(null);
+  const [file, setFile] = useState<{ url: string; name: string; blob: Blob } | null>(null);
 
   const setDraft = (fn: (d: Draft) => Draft) => setDraftState((d) => (d ? fn(d) : d));
   useEffect(() => {
@@ -158,7 +161,7 @@ export default function Scenes() {
       const scene = toWorksheet(draft);
       const blob = await apiBlob('/scenes/format', { method: 'POST', body: JSON.stringify({ ...scene, kind }) });
       const name = `${[kind, scene.title].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'scene'}.docx`;
-      const made = { url: URL.createObjectURL(blob), name };
+      const made = { url: URL.createObjectURL(blob), name, blob };
       setFile(made);
       download(made);
       setView('ready');
@@ -167,6 +170,20 @@ export default function Scenes() {
     } finally {
       setBusy('');
     }
+  }
+
+  /** On a phone the file itself goes to the mail app (share sheet); elsewhere a new mail opens, to attach the downloaded file to. */
+  async function sendByEmail(f: { name: string; blob: Blob }) {
+    const doc = new File([f.blob], f.name, { type: f.blob.type || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    if (navigator.canShare?.({ files: [doc] })) {
+      try {
+        await navigator.share({ files: [doc], title: f.name, text: t('scenesEmailShareText').replace('{email}', SCENES_EMAIL) });
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+      }
+    }
+    window.location.href = mailto(f.name.replace(/\.docx$/, ''));
   }
 
   const valid = !!draft && toWorksheet(draft).lines.length > 0;
@@ -200,6 +217,12 @@ export default function Scenes() {
                 </div>
               </div>
               {openLibrary}
+              <p className="text-dim">
+                {t('scenesAddByEmail')}{' '}
+                <a className="font-semibold text-brand underline" href={mailto(t('scenesEmailSubject'))} dir="ltr">
+                  {SCENES_EMAIL}
+                </a>
+              </p>
             </section>
 
             <section className="card flex flex-col gap-4 p-5">
@@ -272,8 +295,11 @@ export default function Scenes() {
           <div className="card flex flex-col items-center gap-4 p-8 text-center">
             <span className="flex h-20 w-20 items-center justify-center rounded-full bg-other/15 text-4xl text-other" aria-hidden>✓</span>
             <p className="text-2xl font-bold">{t('sceneReady')}</p>
-            <p className="text-dim">{t('sceneReadyHint')}</p>
-            {openLibrary}
+            <p className="text-dim">{t('sceneReadyHint').replace('{email}', SCENES_EMAIL)}</p>
+            <button className="btn btn-primary w-full text-xl" onClick={() => sendByEmail(file)}>
+              ✉ {t('scenesSendEmail')}
+            </button>
+            <p className="text-sm text-dim" dir="ltr">{SCENES_EMAIL}</p>
             <button className="btn w-full" onClick={() => download(file)}>
               ⬇ {t('sceneDownloadAgain')}
             </button>
