@@ -254,7 +254,7 @@ const dict = {
   toolScenesDesc: ['סצינות מוכנות לעבודה, והכנת סצינה בפורמט צ׳בק – גם מתמונה, מ-PDF ומשפה זרה, עם תרגום לעברית', 'Scenes ready to work on, and formatting a scene the Chubbuck way – also from a photo, a PDF or another language, translated into Hebrew'],
   scenesDrive: ['המאגר נמצא ב-Google Drive', 'The library is on Google Drive'],
   scenesDriveHint: ['סצינות לפי מגדר, סוג סצינה וז׳אנר. אפשר לקרוא ולהוריד סצינות.', 'Scenes by gender, scene type and genre. You can read and download scenes.'],
-  scenesAddByEmail: ['רוצים להוסיף סצינה למאגר? לא מעלים לתיקייה: שולחים אותה למייל', 'Want to add a scene to the library? Don’t upload it to the folder: email it to'],
+  scenesAddByEmail: ['רוצים להוסיף סצינה למאגר? שילחו למייל', 'Want to add a scene to the library? Email it to'],
   scenesEmailSubject: ['סצינה למאגר', 'A scene for the library'],
   scenesSendEmail: ['שליחת הסצינה למייל', 'Email the scene'],
   scenesEmailShareText: ['סצינה למאגר. לשלוח אל {email}', 'A scene for the library. Send it to {email}'],
