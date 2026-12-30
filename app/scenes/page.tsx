@@ -183,7 +183,7 @@ export default function Scenes() {
         if ((e as Error).name === 'AbortError') return;
       }
     }
-    window.location.href = mailto(f.name.replace(/\.docx$/, ''));
+    window.location.href = mailto(`${f.name.replace(/\.docx$/, '')} – ${t('scenesEmailFolder')}`);
   }
 
   const valid = !!draft && toWorksheet(draft).lines.length > 0;
@@ -223,6 +223,7 @@ export default function Scenes() {
                   {SCENES_EMAIL}
                 </a>
               </p>
+              <p className="-mt-2 text-dim">{t('scenesEmailSubjectHint')}</p>
             </section>
 
             <section className="card flex flex-col gap-4 p-5">
@@ -300,6 +301,7 @@ export default function Scenes() {
               ✉ {t('scenesSendEmail')}
             </button>
             <p className="text-sm text-dim" dir="ltr">{SCENES_EMAIL}</p>
+            <p className="text-sm font-semibold">{t('scenesEmailSubjectHint')}</p>
             <button className="btn w-full" onClick={() => download(file)}>
               ⬇ {t('sceneDownloadAgain')}
             </button>
