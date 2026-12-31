@@ -6,12 +6,11 @@ import { draftFromParsed, draftFromScene, mostlyForeign, toWorksheet, type Draft
 import type { SceneText } from '@/lib/gemini';
 import { ReadError } from '@/lib/script/types';
 import { CharactersEditor, SpeechesEditor } from '@/components/TableEditor';
+import SceneLibrary from '@/components/SceneLibrary';
 import Select from '@/components/Select';
 import { Page, ProgressCard, Stepper, TopBar } from '@/components/ui';
 
-/** The shared folder that holds the scene library. */
-/** The scene library: the studio's "סצינות 2027" folder. Scenes are not added there directly but sent to SCENES_EMAIL. */
-const DRIVE_URL = 'https://drive.google.com/drive/folders/1P3NUkdwQNmrHod9FpQcm0R50QFQ4gnc2';
+/** Scenes are not added to the library directly but sent to this address. */
 const SCENES_EMAIL = 'Chubbuckisrael@gmail.com';
 const mailto = (subject: string) => `mailto:${SCENES_EMAIL}?subject=${encodeURIComponent(subject)}`;
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -37,15 +36,6 @@ const READ_ERRORS: Record<ReadError['code'], Key> = {
   empty: 'errEmpty',
   broken: 'errBroken',
 };
-
-function DriveIcon() {
-  return (
-    <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M6 14a3 3 0 0 1 3-3h9l4 5h17a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" />
-      <path d="M16 27h16M16 33h10" />
-    </svg>
-  );
-}
 
 export default function Scenes() {
   const { t } = useI18n();
@@ -187,11 +177,6 @@ export default function Scenes() {
   }
 
   const valid = !!draft && toWorksheet(draft).lines.length > 0;
-  const openLibrary = (
-    <a className="btn btn-primary w-full text-xl" href={DRIVE_URL} target="_blank" rel="noreferrer">
-      {t('scenesOpen')} ↗
-    </a>
-  );
 
   return (
     <>
@@ -206,26 +191,7 @@ export default function Scenes() {
 
         {!busy && view === 'home' && (
           <>
-            <section className="card flex flex-col gap-4 p-5">
-              <div className="flex items-center gap-4">
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-violet-400/15 text-violet-300">
-                  <DriveIcon />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-2xl font-bold leading-snug">{t('scenesDrive')}</h2>
-                  <p className="mt-1 leading-snug text-dim">{t('scenesDriveHint')}</p>
-                </div>
-              </div>
-              {openLibrary}
-              <p className="text-dim">
-                {t('scenesAddByEmail')}{' '}
-                <a className="font-semibold text-brand underline" href={mailto(t('scenesEmailSubject'))} dir="ltr">
-                  {SCENES_EMAIL}
-                </a>
-              </p>
-              <p className="-mt-2 text-dim">{t('scenesEmailSubjectHint')}</p>
-            </section>
-
+            <SceneLibrary />
             <section className="card flex flex-col gap-4 p-5">
               <div className="flex items-center gap-4">
                 <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#e0245e]/15 text-3xl" aria-hidden>
@@ -239,6 +205,13 @@ export default function Scenes() {
               <button className="btn w-full text-xl" onClick={() => setView('upload')}>
                 {t('scenesFormatStart')}
               </button>
+              <p className="text-dim">
+                {t('scenesAddByEmail')}{' '}
+                <a className="font-semibold text-brand underline" href={mailto(t('scenesEmailSubject'))} dir="ltr">
+                  {SCENES_EMAIL}
+                </a>
+              </p>
+              <p className="-mt-2 text-dim">{t('scenesEmailSubjectHint')}</p>
             </section>
           </>
         )}

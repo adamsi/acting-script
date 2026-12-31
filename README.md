@@ -19,8 +19,11 @@ there are two tools:
 - **יומן חזרות (Rehearsal diary)** — a shared calendar of the studio: everyone sees every booking, books
   free hours for themselves (once or every week) and can change only their own. Overlapping bookings are
   refused. The studio rules open from a button above the calendar.
-- **מאגר סצינות (Scene library)** — a link to the shared Google Drive folder, and a formatter that turns an
-  uploaded scene into a Word file in the Chubbuck Israel layout, ready to add to the folder.
+- **מאגר סצינות (Scene library)** — the scenes of the studio's Google Drive folder, shown in the app: by category (the
+  folders), with a search, each scene opening as text with a download button. The server reads the folder
+  (`lib/scene-library.ts`), so users never see Drive; files added, renamed or removed there
+  change in the app by themselves within about two minutes, also on a screen that is already open. Also a formatter
+  that turns an uploaded scene into a Word file in the Chubbuck Israel layout, ready to add to the folder.
 
 ## How script learning works
 
@@ -145,6 +148,9 @@ created it; nobody else can read, change or play it.
 | `EXTENDED_LIMIT_EMAILS` | Optional. Comma-separated emails whose accounts get the 30-page limit and the admin panel. The email must be verified in Clerk. |
 | `INWORLD_MODEL` | Optional, default `inworld-tts-2`. Recordings made earlier with the 1.5 models stay valid. |
 | `ADAM_API_KEY` + `ADAM_API_KEY_EMAIL` | Optional. A personal Inworld key and the (verified) email of the account it belongs to: that account's AI recordings are made with this key instead of `INWORLD_API_KEY`, also when AI voices are switched off in the admin panel. |
+| `GOOGLE_SERVICE_ACCOUNT` | For the scene library: the JSON key of a Google service account (Drive API enabled) that the folder is shared with as a viewer. The folder itself can then be private. |
+| `GOOGLE_DRIVE_API_KEY` | Instead of the service account: an API key with the Drive API enabled. Works only while the folder is open to anyone with the link. |
+| `SCENES_FOLDER_ID` | Optional. Another Drive folder for the scene library. |
 | `CLERK_JWT_KEY` | Optional. Clerk's JWKS public key, to verify sessions without a network request. |
 
 ## Deploy on Vercel
