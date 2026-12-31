@@ -2,10 +2,11 @@
 import type { LearnParsed } from '@/lib/learn-parse';
 import type { ParsedScript } from '@/lib/script/types';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/client';
+import { api, apiBlob } from '@/lib/client';
 import { errorText, useI18n, useUploadLimits, type Key } from '@/lib/i18n';
 import { draftFromParsed, newKey, toWorksheet, withoutSpeaker, type Draft } from '@/lib/table-draft';
 import { ReadError } from '@/lib/script/types';
+import type { SceneLibrary } from '@/lib/scene-library-core';
 import type { WorksheetSummary } from '@/lib/worksheets';
 import { CharactersEditor, SpeechesEditor } from '@/components/TableEditor';
 import { Page, ProgressCard, Status, Stepper, TopBar } from '@/components/ui';
@@ -53,6 +54,25 @@ export default function Chubbuck() {
     api<WorksheetSummary[]>('/chubbuck').then(setTables, (e) => setListError(e.message));
   }, []);
   useEffect(load, [load]);
+  // Opened from the scene library (?scene=<id>): the scene is read as if its file had been chosen here.
+  useEffect(() => {
+    const scene = new URLSearchParams(window.location.search).get('scene');
+    if (!scene) return;
+    window.history.replaceState(null, '', '/chubbuck');
+    startNew();
+    setBusy('parse');
+    Promise.all([api<SceneLibrary>('/scenes/library'), apiBlob(`/scenes/library/${encodeURIComponent(scene)}`)]).then(
+      ([library, blob]) => {
+        const s = library.scenes.find((x) => x.id === scene);
+        return onFile(new File([blob], s?.fileName ?? 'scene.docx', { type: blob.type }), s?.title);
+      },
+      (e) => {
+        setBusy('');
+        setError(errorText(e, t));
+      }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [view]);
@@ -64,7 +84,7 @@ export default function Chubbuck() {
     setView('upload');
   }
 
-  async function onFile(f: File | undefined) {
+  async function onFile(f: File | undefined, title?: string) {
     if (!f) return;
     setError('');
     if (f.size > MAX_BYTES) return setError(t('tooBig'));
@@ -81,7 +101,7 @@ export default function Chubbuck() {
         () => parseScript(raw)
       );
       setRecognized(parsed.recognized);
-      setDraftState(draftFromParsed(parsed));
+      setDraftState({ ...draftFromParsed(parsed), ...(title && { title }) });
       setView('check');
     } catch (e) {
       setError(t(e instanceof ReadError ? READ_ERRORS[e.code] : 'errBroken'));

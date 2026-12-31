@@ -67,6 +67,14 @@ export default function LibraryScenePage() {
             <a className="btn btn-primary w-full text-xl" href={file.url} download={scene?.fileName ?? 'scene'}>
               ⬇ {t('libraryDownload')}
             </a>
+            {lines.length > 0 && (
+              <div className="-mt-1 flex flex-col gap-1">
+                <a className="btn w-full text-xl" href={`/chubbuck?scene=${encodeURIComponent(id)}`}>
+                  ▦ {t('libraryChubbuck')}
+                </a>
+                <p className="text-center text-sm text-dim">{t('libraryChubbuckHint')}</p>
+              </div>
+            )}
             {file.picture ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={file.url} alt={scene?.title ?? ''} className="w-full rounded-2xl" />

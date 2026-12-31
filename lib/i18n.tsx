@@ -260,6 +260,8 @@ const dict = {
   libraryLoading: ['טוען את המאגר…', 'Loading the library…'],
   libraryOpening: ['פותח את הסצינה…', 'Opening the scene…'],
   libraryDownload: ['הורדת הסצינה', 'Download the scene'],
+  libraryChubbuck: ['הורדה כטבלת צ׳בק', 'Download as a Chubbuck table'],
+  libraryChubbuckHint: ['הסצינה נפתחת בכלי טבלת צ׳בק: בודקים מי אומר כל שורה, ומורידים את הטבלה.', 'The scene opens in the Chubbuck table tool: check who says each line, then download the table.'],
   libraryNoText: ['אי אפשר להציג את הטקסט של הקובץ הזה כאן. אפשר להוריד אותו ולפתוח במכשיר.', 'The text of this file cannot be shown here. You can download it and open it on your device.'],
   libraryNotice: ['לשימוש בשיעורי משחק בלבד. אסור להעלות את הטקסט המתורגם או צילום שלו מהשיעור לרשת.', 'For use in acting classes only. Do not post the translated text, or a recording of it from class, online.'],
   errLibraryOff: ['המאגר עדיין לא מחובר. נסו שוב מאוחר יותר.', 'The library is not connected yet. Try again later.'],
