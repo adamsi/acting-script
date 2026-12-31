@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetLibrary, getLibrary, openScene } from '../lib/scene-library';
+import { generateKeyPairSync } from 'crypto';
+import { forgetLibrary, getLibrary, openScene, readAccount } from '../lib/scene-library';
 import { buildLibrary, findScenes } from '../lib/scene-library-core';
 
 const FOLDER = 'application/vnd.google-apps.folder';
@@ -78,6 +79,31 @@ describe('scene library', () => {
     vi.stubEnv('GOOGLE_DRIVE_API_KEY', '');
     vi.stubEnv('GOOGLE_SERVICE_ACCOUNT', '');
     await expect(getLibrary()).rejects.toMatchObject({ code: 'library_off' });
+  });
+
+  it('reads a service account key pasted with the usual slips, and signs in with it', async () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+    const good = JSON.stringify({ type: 'service_account', client_email: 'a@b.iam.gserviceaccount.com', private_key: privateKey }, null, 2);
+    const slips = [good, `\n${good}\n`, `'${good}'`, `"${good}"`, good.replace(/\\n/g, '\n'), good.replace(/\\n/g, '\\\\n'), good.replace(/"/g, '\\"')];
+    for (const s of slips) expect(readAccount(s).private_key.trim()).toBe(privateKey.trim());
+
+    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT', slips[4]);
+    vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+      if (input.includes('oauth2')) return Response.json({ access_token: 'tok', expires_in: 3600 });
+      expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok');
+      return Response.json({ files: [] });
+    });
+    expect((await getLibrary()).scenes).toEqual([]);
+  });
+
+  it('says what is wrong with the connection', async () => {
+    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT', '"private_key_id": "abc",');
+    await expect(getLibrary()).rejects.toMatchObject({ code: 'library_key_bad' });
+    vi.stubEnv('GOOGLE_SERVICE_ACCOUNT', 'AIzaSomething');
+    expect((await getLibrary()).scenes).toHaveLength(2);
+    forgetLibrary();
+    vi.stubGlobal('fetch', async () => new Response('{"reason":"accessNotConfigured"}', { status: 403 }));
+    await expect(getLibrary()).rejects.toMatchObject({ code: 'library_api_off' });
   });
 
   it('searches by words in any order, ignoring quote marks', () => {

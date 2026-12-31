@@ -39,29 +39,62 @@ interface Loaded {
   files: Map<string, Entry>;
 }
 
+interface Account {
+  client_email: string;
+  private_key: string;
+}
+
+/**
+ * The service account's key as it was pasted into the settings. Forgives the usual slips: quotes around it,
+ * real line breaks inside the private key, line breaks escaped twice. Never logged, not even in part.
+ */
+export function readAccount(pasted: string): Account {
+  const text = pasted.replace(/^\uFEFF/, '').trim();
+  const inner = text.replace(/^['"`]+(?=\s*\{)|(?<=\}\s*)['"`]+$/g, '');
+  const attempts = [inner, inner.replace(/-----BEGIN[^"]*/g, (k) => k.replace(/\r?\n/g, '\\n')), inner.replace(/\\"/g, '"')];
+  for (const a of attempts) {
+    try {
+      const o = JSON.parse(a) as Partial<Account>;
+      if (o.client_email && o.private_key) return { client_email: o.client_email, private_key: o.private_key.replace(/\\n/g, '\n') };
+    } catch {}
+  }
+  throw new HttpError(503, 'library_key_bad', 'The library key is not a complete service account key.');
+}
+
 let token: { value: string; until: number } | null = null;
 
 async function serviceToken(json: string): Promise<string> {
   if (token && token.until > Date.now()) return token.value;
-  const account = JSON.parse(json) as { client_email: string; private_key: string };
+  const account = readAccount(json);
   const url = 'https://oauth2.googleapis.com/token';
   const now = Math.floor(Date.now() / 1000);
   const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const unsigned = `${part({ alg: 'RS256', typ: 'JWT' })}.${part({ iss: account.client_email, scope: 'https://www.googleapis.com/auth/drive.readonly', aud: url, iat: now, exp: now + 3600 })}`;
-  const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key, 'base64url');
+  let signature: string;
+  try {
+    signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key, 'base64url');
+  } catch {
+    throw new HttpError(503, 'library_key_bad', 'The private key in the library key is damaged.');
+  }
   const res = await fetch(url, {
     method: 'POST',
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${signature}` }),
   });
-  if (!res.ok) throw new Error(`Google sign-in failed (${res.status})`);
+  if (!res.ok) {
+    console.error('scene library: Google sign-in failed', res.status, (await res.text().catch(() => '')).slice(0, 300));
+    throw new HttpError(502, 'library_signin', 'Google did not accept the library key.');
+  }
   const body = (await res.json()) as { access_token: string; expires_in: number };
   token = { value: body.access_token, until: Date.now() + (body.expires_in - 120) * 1000 };
   return token.value;
 }
 
 async function drive(path: string, params: Record<string, string>): Promise<Response> {
-  const account = process.env.GOOGLE_SERVICE_ACCOUNT?.trim();
-  const key = process.env.GOOGLE_DRIVE_API_KEY?.trim();
+  const saved = process.env.GOOGLE_SERVICE_ACCOUNT?.trim();
+  // an API key saved under the service account's name still works, while the folder is open by link
+  const isApiKey = !!saved && /^['"]?(AIza|AQ\.)[\w.-]+['"]?$/.test(saved);
+  const account = isApiKey ? undefined : saved;
+  const key = isApiKey ? saved!.replace(/['"]/g, '') : process.env.GOOGLE_DRIVE_API_KEY?.trim();
   if (!account && !key) throw new HttpError(503, 'library_off', 'The scene library is not connected yet.');
   let res: Response;
   try {
@@ -69,11 +102,16 @@ async function drive(path: string, params: Record<string, string>): Promise<Resp
     const headers: Record<string, string> = account ? { Authorization: `Bearer ${await serviceToken(account)}` } : { 'X-Goog-Api-Key': key! };
     res = await fetch(`${API()}${path}?${new URLSearchParams({ supportsAllDrives: 'true', ...params })}`, { headers, cache: 'no-store' });
   } catch (e) {
+    if (e instanceof HttpError) throw e;
     console.error('scene library: Drive could not be reached', e);
     throw new HttpError(502, 'library_failed', 'The scene library could not be read.');
   }
   if (!res.ok) {
-    console.error('scene library: Drive answered', res.status, (await res.text().catch(() => '')).slice(0, 500));
+    const answer = await res.text().catch(() => '');
+    console.error('scene library: Drive answered', res.status, answer.slice(0, 500));
+    if (/accessNotConfigured|SERVICE_DISABLED/.test(answer)) throw new HttpError(502, 'library_api_off', 'The Google Drive API is off in the project of the library key.');
+    if (/API_KEY_INVALID|keyInvalid/.test(answer)) throw new HttpError(502, 'library_signin', 'Google did not accept the library key.');
+    if (path === '/files' && res.status === 404) throw new HttpError(502, 'library_not_shared', 'The scenes folder is not shared with the library account.');
     throw new HttpError(502, 'library_failed', 'The scene library could not be read.');
   }
   return res;

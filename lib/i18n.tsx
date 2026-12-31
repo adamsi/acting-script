@@ -264,6 +264,10 @@ const dict = {
   libraryNotice: ['לשימוש בשיעורי משחק בלבד. אסור להעלות את הטקסט המתורגם או צילום שלו מהשיעור לרשת.', 'For use in acting classes only. Do not post the translated text, or a recording of it from class, online.'],
   errLibraryOff: ['המאגר עדיין לא מחובר. נסו שוב מאוחר יותר.', 'The library is not connected yet. Try again later.'],
   errLibraryFailed: ['לא הצלחנו לטעון את המאגר. נסו שוב בעוד רגע.', 'The library could not be loaded. Try again in a moment.'],
+  errLibraryKeyBad: ['המפתח של המאגר לא הודבק במלואו. ב-Vercel צריך להדביק את כל תוכן קובץ ה-JSON, מהסוגר { ועד הסוגר }.', 'The library key was not pasted in full. Paste the whole content of the JSON file in Vercel, from { to }.'],
+  errLibrarySignin: ['גוגל לא מקבל את המפתח של המאגר. צריך ליצור מפתח חדש ולהחליף אותו ב-Vercel.', 'Google does not accept the library key. Create a new key and replace it in Vercel.'],
+  errLibraryApiOff: ['ה-Google Drive API לא מופעל בפרויקט שבו נוצר המפתח של המאגר.', 'The Google Drive API is off in the project where the library key was made.'],
+  errLibraryNotShared: ['תיקיית הסצינות לא משותפת עם חשבון השירות של המאגר.', 'The scenes folder is not shared with the library\'s service account.'],
   errSceneGone: ['הסצינה כבר לא נמצאת במאגר.', 'This scene is no longer in the library.'],
   scenesAddByEmail: ['רוצים להוסיף סצינה למאגר? שילחו למייל', 'Want to add a scene to the library? Email it to'],
   scenesEmailSubject: ['שם הסרט – התיקייה (נשים/גברים/זוגות/קומדיה/מונולוגים)', 'Film title – folder (women/men/couples/comedy/monologues)'],
@@ -598,6 +602,10 @@ export function errorText(e: unknown, t: (k: Key) => string): string {
     bad_name: 'errArcName',
     library_off: 'errLibraryOff',
     library_failed: 'errLibraryFailed',
+    library_key_bad: 'errLibraryKeyBad',
+    library_signin: 'errLibrarySignin',
+    library_api_off: 'errLibraryApiOff',
+    library_not_shared: 'errLibraryNotShared',
     scene_not_found: 'errSceneGone',
   };
   if (code && known[code]) return t(known[code]);
