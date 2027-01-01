@@ -1,5 +1,5 @@
 'use client';
-import { classLayout, HEBREW_MONTHS, type Box } from './class-photo-core';
+import { classLayout, classTitle, type Box } from './class-photo-core';
 
 /** Shrinks a photo the participant picked to at most `max` pixels on its long side, as a JPEG data URL. */
 export async function shrinkPhoto(file: File, max = 1400, quality = 0.88): Promise<string> {
@@ -70,10 +70,10 @@ function drawPhoto(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, 
 
 /** The largest size at which every one of the names fits its strip, so all the names in a group look the same. */
 function nameSize(ctx: CanvasRenderingContext2D, font: string, names: string[], band: Box) {
-  let size = band.h * 0.62;
+  let size = band.h * 0.42;
   const fits = () => names.every((n) => ctx.measureText(n).width <= band.w * 0.9);
-  ctx.font = `700 ${size}px ${font}`;
-  while (!fits() && size > 8) ctx.font = `700 ${(size -= 1)}px ${font}`;
+  ctx.font = `400 ${size}px ${font}`;
+  while (!fits() && size > 8) ctx.font = `400 ${(size -= 1)}px ${font}`;
   return size;
 }
 
@@ -88,11 +88,11 @@ function polaroidFrame(ctx: CanvasRenderingContext2D, frame: Box) {
   ctx.restore();
 }
 
-/** A polaroid: the photo in its white card, and the name handwritten in dark ink on the strip under it. */
+/** A polaroid: the photo in its white card, and the name in dark grey on the strip under it. */
 function card(ctx: CanvasRenderingContext2D, font: string, img: HTMLImageElement | null, name: string, c: { frame: Box; photo: Box; label: Box }, size: number, color: boolean) {
   polaroidFrame(ctx, c.frame);
   ctx.drawImage(drawPhoto(ctx, img, c.photo, color), c.photo.x, c.photo.y, c.photo.w, c.photo.h);
-  ctx.font = `700 ${size}px ${font}`;
+  ctx.font = `400 ${size}px ${font}`;
   ctx.fillStyle = '#2a2a2e';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -140,14 +140,6 @@ function a4Pdf(jpeg: Uint8Array, px: { width: number; height: number }): Blob {
   return new Blob(parts as BlobPart[], { type: 'application/pdf' });
 }
 
-/** The handwriting font of the names on the cards (Amatic SC, Hebrew), loaded once. */
-let hand: Promise<boolean> | null = null;
-const loadHand = () =>
-  (hand ??= new FontFace('ClassPhotoHand', 'url(/class-photo/hand-700.woff2)', { weight: '700' })
-    .load()
-    .then((f) => (document.fonts.add(f), true))
-    .catch(() => false));
-
 /**
  * Draws the class photo on an A4 page, like the studio's framed posters: polaroids on a dark page, the logo, the
  * teacher and the assistant teacher on top, the headline, then the participants.
@@ -170,10 +162,9 @@ export async function drawClassPhoto(opts: {
   const k = L.unit;
   const color = !!opts.color;
 
-  // the app's own Arimo (next/font gives it a generated family name) for the headline; handwriting for the names
+  // the app's own Arimo (next/font gives it a generated family name)
   const font = getComputedStyle(document.body).fontFamily || 'Arimo, Arial, sans-serif';
-  await Promise.all([document.fonts.load(`700 40px ${font}`, 'אבג'), loadHand()]).catch(() => {});
-  const handFont = `ClassPhotoHand, ${font}`;
+  await Promise.all([document.fonts.load(`400 40px ${font}`, 'אבג'), document.fonts.load(`700 40px ${font}`, 'אבג')]).catch(() => {});
   const load = (src: string | null) => (src ? loadImage(src).catch(() => null) : Promise.resolve(null));
   const [teacherImg, assistantImg, logo, ...people] = await Promise.all([
     load(opts.teacher?.photo ?? null),
@@ -216,7 +207,7 @@ export async function drawClassPhoto(opts: {
   if (opts.teacher) teachers.push({ img: teacherImg, name: `מנחה – ${opts.teacher.name}`, c: { frame: L.teacherFrame, photo: L.teacher, label: L.teacherLabel } });
   if (opts.assistant && L.assistant && L.assistantLabel && L.assistantFrame)
     teachers.push({ img: assistantImg, name: `עוזר/ת הוראה – ${opts.assistant.name}`, c: { frame: L.assistantFrame, photo: L.assistant, label: L.assistantLabel } });
-  for (const t of teachers) card(ctx, handFont, t.img, t.name, t.c, nameSize(ctx, handFont, [t.name], t.c.label), color);
+  for (const t of teachers) card(ctx, font, t.img, t.name, t.c, nameSize(ctx, font, [t.name], t.c.label), color);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -225,17 +216,15 @@ export async function drawClassPhoto(opts: {
     ctx.font = `${weight} ${size}px ${font}`;
     while (ctx.measureText(text).width > max && size > 10) ctx.font = `${weight} ${(size -= 2)}px ${font}`;
   };
+  // the headline on one line, in white: "קורס צ׳בק מתחילים - מרץ 2026"
+  const title = classTitle(opts);
   ctx.fillStyle = '#fff';
-  fit(opts.course, 700, L.course.size, L.width * 0.82);
-  ctx.fillText(opts.course, L.course.x, L.course.y);
-  const date = `${HEBREW_MONTHS[opts.month - 1]} ${opts.year}`;
-  ctx.fillStyle = pink;
-  fit(date, 700, L.date.size, L.width * 0.82);
-  ctx.fillText(date, L.date.x, L.date.y);
+  fit(title, 700, L.course.size, L.width * 0.86);
+  ctx.fillText(title, L.course.x, L.course.y);
 
   if (L.people.length) {
-    const size = nameSize(ctx, handFont, opts.participants.map((p) => p.name), L.people[0].label);
-    opts.participants.forEach((p, i) => card(ctx, handFont, people[i], p.name, L.people[i], size, color));
+    const size = nameSize(ctx, font, opts.participants.map((p) => p.name), L.people[0].label);
+    opts.participants.forEach((p, i) => card(ctx, font, people[i], p.name, L.people[i], size, color));
   }
 
   const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the image.'))), 'image/png'));

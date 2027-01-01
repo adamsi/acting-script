@@ -94,11 +94,11 @@ export function classLayout(participants: number, hasAssistant: boolean, page = 
   const t = at(tw);
   const a = hasAssistant ? at(sw) : null;
 
-  const course = { x: W / 2, y: base + 120 * k, size: 104 * k };
-  const date = { x: W / 2, y: base + 230 * k, size: 80 * k };
+  // the headline, on one line
+  const course = { x: W / 2, y: base + 125 * k, size: 96 * k };
 
   // the participants: the column count that makes the cards largest and still fits the page
-  const top = base + 300 * k;
+  const top = base + 240 * k;
   const bottom = H - margin;
   const n = Math.max(1, participants);
   const gx = 50 * k, gy = 50 * k;
@@ -126,7 +126,7 @@ export function classLayout(participants: number, hasAssistant: boolean, page = 
     people.push(polaroid(rowRight - (col + 1) * cw - col * gx, gridTop + row * (ch + rowGap), cw));
   }
   return {
-    width: W, height: H, unit: k, logo: logoCard, course, date,
+    width: W, height: H, unit: k, logo: logoCard, course,
     teacher: t.photo, teacherLabel: t.label, teacherFrame: t.frame,
     assistant: a?.photo ?? null, assistantLabel: a?.label ?? null, assistantFrame: a?.frame ?? null,
     people,
