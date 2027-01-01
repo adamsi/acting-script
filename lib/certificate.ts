@@ -221,7 +221,7 @@ function setLine(doc: string, was: string, text: string, dir?: 'ltr'): string {
 const EMU_PER_TWIP = 635;
 const PIC_NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
 /** Where the template's ink signature is (EMU, relative to its paragraph and column, as Word placed the ink). */
-const SIGNATURE_BOX = { x: 3764573, y: -450999, cx: 1114434, cy: 768204 }; // where the ink was, ending just above the printed name
+const SIGNATURE_BOX = { x: 3764573, y: -95399, cx: 1114434, cy: 768204 }; // where the ink was, its strokes just over the printed name
 const INK_RUN = /<w:r(?: [^>]*)?>(?:<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<mc:AlternateContent><mc:Choice Requires="wpi">[\s\S]*?<\/mc:AlternateContent><\/w:r>/g;
 
 function picture(o: { id: number; name: string; rel: string; cx: number; cy: number; behind: boolean; h: string; v: string }): string {

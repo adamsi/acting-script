@@ -91,7 +91,7 @@ export async function buildCertificatePdf(template: ArrayBuffer | Uint8Array, in
     const sig = await pdf.embedPng(extras.signature);
     const w = 88;
     const h = (w * sig.height) / sig.width;
-    page.drawImage(sig, { x: (W - w) / 2 - 4, y: H - 454, width: w, height: h });
+    page.drawImage(sig, { x: (W - w) / 2 - 4, y: H - 482, width: w, height: h });
   }
   line(lines.address, 531.5, bold, 11, GREY);
   line(lines.contacts, 557.6, bold, 11, GREY);
