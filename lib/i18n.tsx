@@ -134,6 +134,7 @@ const dict = {
   cpRemove: ['הסרה', 'Remove'],
   cpConfirmRemove: ['להסיר את {name} מהמחזור?', 'Remove {name} from the class?'],
   cpMake: ['הכנת תמונת מחזור', 'Make the class photo'],
+  cpMonitorAsk: ['מה לכתוב על הכרטיס של {name}?', 'What should {name}\'s card say?'],
   cpMaking: ['מכין…', 'Making…'],
   cpDownload: ['הורדה כתמונה (PNG)', 'Download as an image (PNG)'],
   cpDownloadPdf: ['הורדה להדפסה (PDF בגודל A4)', 'Download for printing (A4 PDF)'],

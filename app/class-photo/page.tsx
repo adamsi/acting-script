@@ -157,6 +157,8 @@ function ClassView({ id, onBack }: { id: string; onBack: () => void }) {
   const [copied, setCopied] = useState(false);
   const [image, setImage] = useState<{ url: string; pdf: string; file: string } | null>(null);
   const [making, setMaking] = useState(false);
+  // what the assistant teacher's card says: asked each time there is one
+  const [monitor, setMonitor] = useState<'' | 'מוניטור' | 'מוניטורית'>('');
 
   const load = useCallback(() => {
     api<{ class: ClassPhoto; entries: ClassEntry[] }>(`/admin/class-photos/${id}`).then(
@@ -201,7 +203,7 @@ function ClassView({ id, onBack }: { id: string; onBack: () => void }) {
     setError('');
     try {
       const person = (e: ClassEntry | undefined) => (e ? { name: e.name, photo: photoUrl(e) } : null);
-      const out = await drawClassPhoto({ ...c, teacher: person(teacher), assistant: person(assistant), participants: participants.map((p) => person(p)!) });
+      const out = await drawClassPhoto({ ...c, teacher: person(teacher), assistant: person(assistant), assistantTitle: monitor || undefined, participants: participants.map((p) => person(p)!) });
       setImage({ url: URL.createObjectURL(out.png), pdf: URL.createObjectURL(out.pdf), file: `תמונת מחזור - ${classTitle(c)}` });
     } catch (e) {
       setError(problem(e));
@@ -287,8 +289,22 @@ function ClassView({ id, onBack }: { id: string; onBack: () => void }) {
         </p>
       )}
 
+      {assistant && (
+        <fieldset className="card flex flex-col gap-2 p-4">
+          <legend className="font-semibold">{t('cpMonitorAsk').replace('{name}', assistant.name)}</legend>
+          <div className="flex flex-wrap gap-4">
+            {(['מוניטור', 'מוניטורית'] as const).map((m) => (
+              <label key={m} className="flex cursor-pointer items-center gap-2">
+                <input type="radio" name="monitor" className="h-5 w-5 accent-[var(--color-brand)]" checked={monitor === m} onChange={() => setMonitor(m)} />
+                <span>{m}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       <div className="flex flex-col gap-3 sm:flex-row">
-        <button className="btn btn-primary flex-1" disabled={making || !participants.length} onClick={make}>
+        <button className="btn btn-primary flex-1" disabled={making || !participants.length || (!!assistant && !monitor)} onClick={make}>
           🖼 {making ? t('cpMaking') : t('cpMake')}
         </button>
         <Link className="btn flex-1" href={`/certificates?class=${id}`}>

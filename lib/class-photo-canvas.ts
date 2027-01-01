@@ -151,6 +151,8 @@ export async function drawClassPhoto(opts: {
   teacher: PhotoPerson | null;
   assistant: PhotoPerson | null;
   participants: PhotoPerson[];
+  /** the word before the assistant teacher's name ("מוניטור" / "מוניטורית") */
+  assistantTitle?: string;
   /** the photos in colour (black and white by default) */
   color?: boolean;
 }): Promise<{ png: Blob; pdf: Blob }> {
@@ -206,7 +208,7 @@ export async function drawClassPhoto(opts: {
   const teachers: { img: HTMLImageElement | null; name: string; c: { frame: Box; photo: Box; label: Box } }[] = [];
   if (opts.teacher) teachers.push({ img: teacherImg, name: `מנחה – ${opts.teacher.name}`, c: { frame: L.teacherFrame, photo: L.teacher, label: L.teacherLabel } });
   if (opts.assistant && L.assistant && L.assistantLabel && L.assistantFrame)
-    teachers.push({ img: assistantImg, name: `עוזר/ת הוראה – ${opts.assistant.name}`, c: { frame: L.assistantFrame, photo: L.assistant, label: L.assistantLabel } });
+    teachers.push({ img: assistantImg, name: `${opts.assistantTitle || 'מוניטור/ית'} – ${opts.assistant.name}`, c: { frame: L.assistantFrame, photo: L.assistant, label: L.assistantLabel } });
   for (const t of teachers) card(ctx, font, t.img, t.name, t.c, nameSize(ctx, font, [t.name], t.c.label), color);
 
   ctx.textAlign = 'center';
