@@ -28,23 +28,8 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 /** Chubbuck pink, as in the logo; the logo's own colour is used when it loads. */
 const CHUBBUCK_PINK = '#e01655';
 
-function roundRect(ctx: CanvasRenderingContext2D, b: Box, r: { tl?: number; tr?: number; br?: number; bl?: number }) {
-  const { tl = 0, tr = 0, br = 0, bl = 0 } = r;
-  ctx.beginPath();
-  ctx.moveTo(b.x + tl, b.y);
-  ctx.lineTo(b.x + b.w - tr, b.y);
-  ctx.quadraticCurveTo(b.x + b.w, b.y, b.x + b.w, b.y + tr);
-  ctx.lineTo(b.x + b.w, b.y + b.h - br);
-  ctx.quadraticCurveTo(b.x + b.w, b.y + b.h, b.x + b.w - br, b.y + b.h);
-  ctx.lineTo(b.x + bl, b.y + b.h);
-  ctx.quadraticCurveTo(b.x, b.y + b.h, b.x, b.y + b.h - bl);
-  ctx.lineTo(b.x, b.y + tl);
-  ctx.quadraticCurveTo(b.x, b.y, b.x + tl, b.y);
-  ctx.closePath();
-}
-
-/** The photo in black and white, filling the box (cropped; faces are usually in the upper part). */
-function drawPhoto(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, box: Box) {
+/** The photo (in black and white unless asked for colour), filling the box (cropped; faces are usually in the upper part). */
+function drawPhoto(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, box: Box, color = false) {
   const x = Math.round(box.x), y = Math.round(box.y), w = Math.round(box.w), h = Math.round(box.h);
   const off = document.createElement('canvas');
   off.width = w;
@@ -55,6 +40,7 @@ function drawPhoto(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, 
     const sw = w / scale, sh = h / scale;
     o.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) * 0.3, sw, sh, 0, 0, w, h);
     // black and white by hand (canvas filters are missing in some Safari versions), with a little contrast
+    if (color) return off;
     const data = o.getImageData(0, 0, w, h);
     const p = data.data;
     // a soft S curve (deeper blacks, cleaner whites) and a faint warm tone in the mid greys, like a printed portrait
@@ -82,47 +68,36 @@ function drawPhoto(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, 
   return off;
 }
 
-/** The largest bold size at which every one of the names fits its band, so all the names in a group look the same. */
+/** The largest size at which every one of the names fits its strip, so all the names in a group look the same. */
 function nameSize(ctx: CanvasRenderingContext2D, font: string, names: string[], band: Box) {
-  let size = band.h * 0.5;
-  const fits = () => names.every((n) => ctx.measureText(n).width <= band.w * 0.88);
+  let size = band.h * 0.62;
+  const fits = () => names.every((n) => ctx.measureText(n).width <= band.w * 0.9);
   ctx.font = `700 ${size}px ${font}`;
   while (!fits() && size > 8) ctx.font = `700 ${(size -= 1)}px ${font}`;
   return size;
 }
 
-/** A card: the photo with rounded top corners, and the name on a pink band under it, with a soft shadow and a hairline frame. */
-function card(ctx: CanvasRenderingContext2D, font: string, pink: string, img: HTMLImageElement | null, name: string, photo: Box, band: Box, size: number) {
-  const r = photo.w * 0.045;
-  const whole = { x: photo.x, y: photo.y, w: photo.w, h: photo.h + band.h };
+/** The white polaroid card, with a soft shadow under it. */
+function polaroidFrame(ctx: CanvasRenderingContext2D, frame: Box) {
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.38)';
-  ctx.shadowBlur = photo.w * 0.07;
-  ctx.shadowOffsetY = photo.w * 0.02;
-  ctx.fillStyle = pink;
-  roundRect(ctx, whole, { tl: r, tr: r, br: r, bl: r });
-  ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = frame.w * 0.05;
+  ctx.shadowOffsetY = frame.w * 0.015;
+  ctx.fillStyle = '#f5f3ee';
+  ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
   ctx.restore();
+}
 
-  ctx.save();
-  roundRect(ctx, photo, { tl: r, tr: r });
-  ctx.clip();
-  ctx.drawImage(drawPhoto(ctx, img, photo), photo.x, photo.y, photo.w, photo.h);
-  ctx.restore();
-
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-  ctx.lineWidth = Math.max(1, photo.w * 0.005);
-  roundRect(ctx, whole, { tl: r, tr: r, br: r, bl: r });
-  ctx.stroke();
-  ctx.restore();
-
+/** A polaroid: the photo in its white card, and the name handwritten in dark ink on the strip under it. */
+function card(ctx: CanvasRenderingContext2D, font: string, img: HTMLImageElement | null, name: string, c: { frame: Box; photo: Box; label: Box }, size: number, color: boolean) {
+  polaroidFrame(ctx, c.frame);
+  ctx.drawImage(drawPhoto(ctx, img, c.photo, color), c.photo.x, c.photo.y, c.photo.w, c.photo.h);
   ctx.font = `700 ${size}px ${font}`;
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = '#2a2a2e';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.direction = 'rtl';
-  ctx.fillText(name, band.x + band.w / 2, band.y + band.h / 2 + size * 0.05);
+  ctx.fillText(name, c.label.x + c.label.w / 2, c.label.y + c.label.h * 0.52);
 }
 
 export interface PhotoPerson {
@@ -165,7 +140,18 @@ function a4Pdf(jpeg: Uint8Array, px: { width: number; height: number }): Blob {
   return new Blob(parts as BlobPart[], { type: 'application/pdf' });
 }
 
-/** Draws the class photo on an A4 page: the studio logo and headline, the teachers, then the participants. */
+/** The handwriting font of the names on the cards (Amatic SC, Hebrew), loaded once. */
+let hand: Promise<boolean> | null = null;
+const loadHand = () =>
+  (hand ??= new FontFace('ClassPhotoHand', 'url(/class-photo/hand-700.woff2)', { weight: '700' })
+    .load()
+    .then((f) => (document.fonts.add(f), true))
+    .catch(() => false));
+
+/**
+ * Draws the class photo on an A4 page, like the studio's framed posters: polaroids on a dark page, the logo, the
+ * teacher and the assistant teacher on top, the headline, then the participants.
+ */
 export async function drawClassPhoto(opts: {
   course: string;
   month: number;
@@ -173,10 +159,8 @@ export async function drawClassPhoto(opts: {
   teacher: PhotoPerson | null;
   assistant: PhotoPerson | null;
   participants: PhotoPerson[];
-  /** extras: a fine grain with darker edges, an inner frame line, the studio's line at the bottom */
-  texture?: boolean;
-  doubleFrame?: boolean;
-  footer?: boolean;
+  /** the photos in colour (black and white by default) */
+  color?: boolean;
 }): Promise<{ png: Blob; pdf: Blob }> {
   const L = classLayout(opts.participants.length, !!opts.assistant);
   const canvas = document.createElement('canvas');
@@ -184,10 +168,12 @@ export async function drawClassPhoto(opts: {
   canvas.height = L.height;
   const ctx = canvas.getContext('2d')!;
   const k = L.unit;
+  const color = !!opts.color;
 
-  // the app's own Arimo (next/font gives it a generated family name)
+  // the app's own Arimo (next/font gives it a generated family name) for the headline; handwriting for the names
   const font = getComputedStyle(document.body).fontFamily || 'Arimo, Arial, sans-serif';
-  await Promise.all([document.fonts.load(`400 40px ${font}`, 'אבג'), document.fonts.load(`700 40px ${font}`, 'אבג')]).catch(() => {});
+  await Promise.all([document.fonts.load(`700 40px ${font}`, 'אבג'), loadHand()]).catch(() => {});
+  const handFont = `ClassPhotoHand, ${font}`;
   const load = (src: string | null) => (src ? loadImage(src).catch(() => null) : Promise.resolve(null));
   const [teacherImg, assistantImg, logo, ...people] = await Promise.all([
     load(opts.teacher?.photo ?? null),
@@ -205,57 +191,32 @@ export async function drawClassPhoto(opts: {
     pink = `rgb(${r},${g},${b})`;
   }
 
-  // background: deep charcoal, a little lighter behind the headline
+  // background: deep charcoal, a little lighter behind the top
   ctx.fillStyle = '#1b1b1f';
   ctx.fillRect(0, 0, L.width, L.height);
-  const glow = ctx.createRadialGradient(L.width / 2, 520 * k, 0, L.width / 2, 520 * k, L.width * 0.85);
-  glow.addColorStop(0, 'rgba(255,255,255,0.10)');
+  const glow = ctx.createRadialGradient(L.width / 2, 600 * k, 0, L.width / 2, 600 * k, L.width * 0.9);
+  glow.addColorStop(0, 'rgba(255,255,255,0.09)');
   glow.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, L.width, L.height);
-  if (opts.texture) {
-    const edge = ctx.createRadialGradient(L.width / 2, L.height / 2, L.width * 0.45, L.width / 2, L.height / 2, L.height * 0.75);
-    edge.addColorStop(0, 'rgba(0,0,0,0)');
-    edge.addColorStop(1, 'rgba(0,0,0,0.45)');
-    ctx.fillStyle = edge;
-    ctx.fillRect(0, 0, L.width, L.height);
-    const grain = ctx.getImageData(0, 0, L.width, L.height);
-    const g = grain.data;
-    let seed = 7;
-    for (let i = 0; i < g.length; i += 4) {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      const n = ((seed >> 16) % 13) - 6;
-      g[i] += n;
-      g[i + 1] += n;
-      g[i + 2] += n;
-    }
-    ctx.putImageData(grain, 0, 0);
-  }
-  // a thin pink frame around the page
-  ctx.strokeStyle = pink;
-  ctx.lineWidth = 6 * k;
-  ctx.strokeRect(60 * k, 60 * k, L.width - 120 * k, L.height - 120 * k);
-  if (opts.doubleFrame) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 2 * k;
-    ctx.strokeRect(84 * k, 84 * k, L.width - 168 * k, L.height - 168 * k);
+
+  // the logo polaroid: pink all the way inside the white border, the logo in the middle
+  const lc = L.logo;
+  polaroidFrame(ctx, lc.frame);
+  const inner = { x: lc.photo.x, y: lc.photo.y, w: lc.photo.w, h: lc.photo.h + lc.label.h - (lc.photo.x - lc.frame.x) };
+  ctx.fillStyle = pink;
+  ctx.fillRect(inner.x, inner.y, inner.w, inner.h);
+  if (logo) {
+    const w = inner.w * 0.92;
+    const h = (w * logo.naturalHeight) / logo.naturalWidth;
+    ctx.drawImage(logo, inner.x + (inner.w - w) / 2, inner.y + (inner.h - h) / 2, w, h);
   }
 
-  if (logo) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.5)';
-    ctx.shadowBlur = 40 * k;
-    ctx.shadowOffsetY = 10 * k;
-    roundRect(ctx, L.logo, { tl: 22 * k, tr: 22 * k, br: 22 * k, bl: 22 * k });
-    ctx.fillStyle = pink;
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    roundRect(ctx, L.logo, { tl: 22 * k, tr: 22 * k, br: 22 * k, bl: 22 * k });
-    ctx.clip();
-    ctx.drawImage(logo, L.logo.x, L.logo.y, L.logo.w, L.logo.h);
-    ctx.restore();
-  }
+  const teachers: { img: HTMLImageElement | null; name: string; c: { frame: Box; photo: Box; label: Box } }[] = [];
+  if (opts.teacher) teachers.push({ img: teacherImg, name: `מנחה – ${opts.teacher.name}`, c: { frame: L.teacherFrame, photo: L.teacher, label: L.teacherLabel } });
+  if (opts.assistant && L.assistant && L.assistantLabel && L.assistantFrame)
+    teachers.push({ img: assistantImg, name: `עוזר/ת הוראה – ${opts.assistant.name}`, c: { frame: L.assistantFrame, photo: L.assistant, label: L.assistantLabel } });
+  for (const t of teachers) card(ctx, handFont, t.img, t.name, t.c, nameSize(ctx, handFont, [t.name], t.c.label), color);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -272,48 +233,9 @@ export async function drawClassPhoto(opts: {
   fit(date, 700, L.date.size, L.width * 0.82);
   ctx.fillText(date, L.date.x, L.date.y);
 
-  // the teachers, each with a small grey role line under the card
-  const role = (text: string, b: Box) => {
-    ctx.font = `400 ${L.role.size}px ${font}`;
-    ctx.fillStyle = '#a3a3aa';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.direction = 'rtl';
-    ctx.fillText(text, b.x + b.w / 2, L.role.y);
-  };
-  if (opts.teacher) {
-    card(ctx, font, pink, teacherImg, opts.teacher.name, L.teacher, L.teacherLabel, nameSize(ctx, font, [opts.teacher.name], L.teacherLabel));
-    role('מנחה', L.teacher);
-  }
-  if (opts.assistant && L.assistant && L.assistantLabel) {
-    card(ctx, font, pink, assistantImg, opts.assistant.name, L.assistant, L.assistantLabel, nameSize(ctx, font, [opts.assistant.name], L.assistantLabel));
-    role('עוזר/ת הוראה', L.assistant);
-  }
-
-  // the participants' heading, with a thin pink line on each side
-  const heading = 'משתתפי הסדנה';
-  ctx.font = `700 ${L.divider.size}px ${font}`;
-  ctx.fillStyle = '#d9d9de';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.direction = 'rtl';
-  ctx.fillText(heading, L.divider.x, L.divider.y);
-  const half = ctx.measureText(heading).width / 2 + 40 * k;
-  ctx.fillStyle = pink;
-  ctx.fillRect(L.divider.x + half, L.divider.y - 2 * k, L.divider.w * 0.75, 4 * k);
-  ctx.fillRect(L.divider.x - half - L.divider.w * 0.75, L.divider.y - 2 * k, L.divider.w * 0.75, 4 * k);
-
   if (L.people.length) {
-    const size = nameSize(ctx, font, opts.participants.map((p) => p.name), L.people[0].label);
-    opts.participants.forEach((p, i) => card(ctx, font, pink, people[i], p.name, L.people[i].photo, L.people[i].label, size));
-  }
-
-  if (opts.footer) {
-    ctx.font = `400 ${30 * k}px ${font}`;
-    ctx.fillStyle = '#8c8c93';
-    ctx.textAlign = 'center';
-    ctx.direction = 'rtl';
-    ctx.fillText('צ׳בק ישראל · www.chubbuckisrael.com', L.width / 2, L.height - 116 * k);
+    const size = nameSize(ctx, handFont, opts.participants.map((p) => p.name), L.people[0].label);
+    opts.participants.forEach((p, i) => card(ctx, handFont, people[i], p.name, L.people[i], size, color));
   }
 
   const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the image.'))), 'image/png'));
