@@ -94,6 +94,40 @@ export function onWhite(doc: string): string {
     .replace(/w:color w:val="FFFFFF" w:themeColor="background1"/g, 'w:color w:val="262626" w:themeColor="text1" w:themeTint="D9"');
 }
 
+/** The certificate's lines as they read (the Word template's words), for the PDF. */
+export function certificateLines(input: CertificateInput) {
+  const name = input.name.trim();
+  const contacts = 'Chubbuckisrael@gmail.com       www.chubbuckisrael.com      Facebook: Chubbuck Israel    Instagram:  Chubbuckisrael';
+  if (input.language === 'en') {
+    const en = (he: string) => ENGLISH.find(([h]) => h === he)![1](input);
+    return {
+      rtl: false,
+      date: englishDay(input.issued),
+      certify: en('הנני לאשר ש full name'),
+      body: ENGLISH.slice(2, 7).map(([, f]) => f(input)),
+      signer: SIGNER.en,
+      address: en("צ'בק ישראל. רחוב החשמל 7, תל אביב."),
+      contacts,
+    };
+  }
+  const start = startText(input.start);
+  return {
+    rtl: true,
+    date: issuedText(input.issued),
+    certify: `הנני לאשר ש${name}`,
+    body: [
+      `סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב${start.month} בשנת ${start.year}`,
+      "הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל",
+      "בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק",
+      'Ivana Chubbuck Studio – West Hollywood, LA',
+      'היקף הסדנה הוא 18 מפגשים קבוצתיים של 5 שעות אקדמאיות. סה"כ 90 שעות אקדמאיות.',
+    ],
+    signer: SIGNER.he,
+    address: "צ'בק ישראל. רחוב החשמל 7, תל אביב.",
+    contacts,
+  };
+}
+
 /** "2026-12-04" -> "4 בדצמבר 2026" */
 export function issuedText(day: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
@@ -145,8 +179,11 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
   } else {
     const start = startText(input.start);
     let doc = await file.async('string');
-    // right-to-left marks keep the Hebrew date in reading order (4, the month, the year) inside the right-to-left line
-    doc = fill(doc, 'Year   month    day', `\u200F${issuedText(input.issued).replace(/ /g, '\u200F ')}\u200F`);
+    // the date as the lines under it: a right-to-left run (which keeps "4 בדצמבר 2026" in reading order), bold, in Arimo
+    doc = fill(doc, 'Year   month    day', issuedText(input.issued));
+    doc = doc.replace(/(<w:r(?: [^>]*)?><w:rPr>)((?:(?!<\/w:rPr>)[\s\S])*?)(<\/w:rPr><w:t xml:space="preserve">[^<]*\d{4}<\/w:t><\/w:r>)/, (m, open, props, close) =>
+      m.includes(issuedText(input.issued)) ? `${open}${props.replace(/<w:b ?\/>|<w:bCs ?\/>|<w:rtl ?\/>/g, '').replace(/(<w:color )/, '<w:b /><w:bCs />$1')}<w:rtl />${close}` : m
+    );
     // "הנני לאשר שדנה לוי": the name goes in the ש's own run, so no program can show a gap between them
     doc = fill(doc, 'ש ', `ש${input.name.trim()}`);
     doc = fill(doc, 'full name', '');
@@ -282,18 +319,18 @@ async function embedFont(zip: JSZip, extras: CertificateExtras) {
 }
 
 /** The file a certificate is saved as: the participant's name, without characters a file name cannot have. */
-export function certificateFileName(name: string): string {
-  return `${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'certificate'}.docx`;
+export function certificateFileName(name: string, ext = 'docx'): string {
+  return `${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'certificate'}.${ext}`;
 }
 
 /** Gives each name its own file name: a second "Dana Levi" is saved as "Dana Levi (2).docx". */
-export function uniqueFileNames(names: string[]): string[] {
+export function uniqueFileNames(names: string[], ext = 'docx'): string[] {
   const seen = new Map<string, number>();
   return names.map((n) => {
-    const base = certificateFileName(n);
+    const base = certificateFileName(n, ext);
     const count = (seen.get(base.toLowerCase()) ?? 0) + 1;
     seen.set(base.toLowerCase(), count);
-    return count === 1 ? base : base.replace(/\.docx$/, ` (${count}).docx`);
+    return count === 1 ? base : base.replace(new RegExp(`\\.${ext}$`), ` (${count}).${ext}`);
   });
 }
 

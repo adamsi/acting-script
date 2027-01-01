@@ -91,9 +91,17 @@ export default function Certificates() {
       asset('arimo-bold.ttf'),
     ]);
     const start = `${startYear}-${startMonth}`;
-    const files = uniqueFileNames(names);
+    const { buildCertificatePdf } = await import('@/lib/certificate-pdf');
+    const extras = { paper, signature, regular, bold };
+    // each certificate twice: a PDF to send or print, and the Word file to change by hand
+    const pdfs = uniqueFileNames(names, 'pdf');
+    const words = uniqueFileNames(names, 'docx');
     const out = [];
-    for (let i = 0; i < names.length; i++) out.push({ file: files[i], data: await buildCertificate(template, { name: names[i], issued, start, background: 'white', language }, { paper, signature, regular, bold }) });
+    for (let i = 0; i < names.length; i++) {
+      const input = { name: names[i], issued, start, background: 'white' as const, language };
+      out.push({ file: pdfs[i], data: await buildCertificatePdf(template, input, extras) });
+      out.push({ file: words[i], data: await buildCertificate(template, input, extras) });
+    }
     return out;
   }
 
@@ -129,7 +137,7 @@ export default function Certificates() {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
       }
-      setDone(t(folder ? 'certSaved' : 'certDownloaded').replace('{n}', String(certs.length)));
+      setDone(t(folder ? 'certSaved' : 'certDownloaded').replace('{n}', String(certs.length / 2)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

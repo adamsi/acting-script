@@ -75,6 +75,20 @@ describe('certificates', () => {
     expect(Buffer.from(obfuscateFont(stored, '{6B2C9A41-3E5D-4F7A-9C1B-2D8E4F6A7B31}')).equals(Buffer.from(extras.regular))).toBe(true);
   });
 
+  it('makes the PDF, with the Hebrew lines in drawing order', async () => {
+    const { visualOrder, buildCertificatePdf } = await import('../lib/certificate-pdf');
+    expect(visualOrder('1 בינואר 2027')).toBe('2027 ראוניב 1');
+    expect(visualOrder("צ'בק ישראל. רחוב החשמל 7, תל אביב.")).toBe('.ביבא לת ,7 למשחה בוחר .לארשי קב\'צ');
+    expect(visualOrder('Ivana Chubbuck Studio – West Hollywood, LA')).toBe('Ivana Chubbuck Studio – West Hollywood, LA');
+    const { readFileSync } = await import('fs');
+    const asset = (f: string) => new Uint8Array(readFileSync(`public/certificate/${f}`));
+    const extras = { paper: asset('paper.jpg'), signature: asset('signature.png'), regular: asset('arimo-regular.ttf'), bold: asset('arimo-bold.ttf') };
+    for (const language of ['he', 'en'] as const) {
+      const pdf = await buildCertificatePdf(template, { name: 'דנה לוי', issued: '2026-12-04', start: '2026-03', language }, extras);
+      expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe('%PDF-');
+    }
+  });
+
   it('reads names from a pasted list, a CSV, a Word file and an Excel file', async () => {
     expect(namesFromText('שם מלא\n1. דנה לוי\n\n2) יוסי כהן\r\n"Dana Levi",050-1234567\n')).toEqual(['דנה לוי', 'יוסי כהן', 'Dana Levi']);
 
