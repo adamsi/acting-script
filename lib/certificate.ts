@@ -36,6 +36,9 @@ export interface CertificateExtras {
   bold?: Uint8Array;
 }
 
+/** The start of the Hebrew certificate's main line, before "ל" and the name. */
+const HEBREW_LEAD = 'תעודה זו מוענקת ';
+
 /** The printed name under the signature, in place of the template's word "חתימה". */
 const SIGNER = { he: 'שחר רוזן', en: 'Shahar Rozen' };
 
@@ -114,9 +117,9 @@ export function certificateLines(input: CertificateInput) {
   return {
     rtl: true,
     date: issuedText(input.issued),
-    certify: `הנני לאשר ש${name}`,
+    certify: `${HEBREW_LEAD}ל${name}`,
     body: [
-      `סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב${start.month} בשנת ${start.year}`,
+      `על סיום סדנת משחק למתחילים בשיטת צ'בק, שנפתחה ב${start.month} ${start.year}`,
       "הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל",
       "בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק",
       'Ivana Chubbuck Studio – West Hollywood, LA',
@@ -184,12 +187,14 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
     doc = doc.replace(/(<w:r(?: [^>]*)?><w:rPr>)((?:(?!<\/w:rPr>)[\s\S])*?)(<\/w:rPr><w:t xml:space="preserve">[^<]*\d{4}<\/w:t><\/w:r>)/, (m, open, props, close) =>
       m.includes(issuedText(input.issued)) ? `${open}${props.replace(/<w:b ?\/>|<w:bCs ?\/>|<w:rtl ?\/>/g, '').replace(/(<w:color )/, '<w:b /><w:bCs />$1')}<w:rtl />${close}` : m
     );
-    // "הנני לאשר שדנה לוי": the name goes in the ש's own run, so no program can show a gap between them
-    doc = fill(doc, 'ש ', `ש${input.name.trim()}`);
+    // Worded for everyone, with no verb that has a gender ("סיים/סיימה"):
+    // "תעודה זו מוענקת לדנה לוי / על סיום סדנת משחק … שנפתחה במרץ 2026". The name goes in the ל's own run, so
+    // no program can show a gap between them.
+    const lines = certificateLines(input);
+    doc = fill(doc, 'הנני לאשר ', HEBREW_LEAD);
+    doc = fill(doc, 'ש ', `ל${input.name.trim()}`);
     doc = fill(doc, 'full name', '');
-    doc = fill(doc, 'לה ב ', 'לה ב'); // "שהתחילה במרץ": the month follows the ב with no space
-    doc = fill(doc, 'start', start.month);
-    doc = fill(doc, 'year', start.year);
+    doc = setLine(doc, "סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב start בשנת year", lines.body[0]);
     // the studio's line in the order it is read, so every program shows "Ivana Chubbuck Studio – …"
     doc = setLine(doc, 'Chubbuck Studio – West Hollywood, LA Ivana', 'Ivana Chubbuck Studio – West Hollywood, LA', 'ltr');
     doc = setLine(doc, 'חתימה', SIGNER.he);
