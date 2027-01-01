@@ -76,10 +76,12 @@ export function classLayout(participants: number, hasAssistant: boolean, page = 
   const teacherLabel = { x: teacher.x, y: base, w: tw, h: tl };
   const assistant = hasAssistant ? { x: teacher.x - gap - aw, y: base - ah, w: aw, h: ah } : null;
   const assistantLabel = assistant ? { x: assistant.x, y: base, w: aw, h: tl * (aw / tw) } : null;
-  const divider = { x: W / 2, y: base + tl + 95 * k, w: 360 * k };
+  // a small role line under each teacher card ("מנחה"), then the participants' heading
+  const role = { y: base + tl + 44 * k, size: 40 * k };
+  const divider = { x: W / 2, y: base + tl + 150 * k, w: 360 * k, size: 44 * k };
 
   // the participants: the column count that makes the photos largest and still fits the page
-  const top = divider.y + 95 * k;
+  const top = divider.y + 80 * k;
   const bottom = H - margin;
   const n = Math.max(1, participants);
   const gx = 46 * k, gy = 48 * k;
@@ -106,5 +108,5 @@ export function classLayout(participants: number, hasAssistant: boolean, page = 
     const y = gridTop + row * (ch + cl + gy);
     people.push({ photo: { x, y, w: cw, h: ch }, label: { x, y: y + ch, w: cw, h: cl } });
   }
-  return { width: W, height: H, unit: k, logo, course, date, teacher, teacherLabel, assistant, assistantLabel, divider, people };
+  return { width: W, height: H, unit: k, logo, course, date, teacher, teacherLabel, assistant, assistantLabel, role, divider, people };
 }

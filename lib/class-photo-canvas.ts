@@ -57,9 +57,22 @@ function drawPhoto(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, 
     // black and white by hand (canvas filters are missing in some Safari versions), with a little contrast
     const data = o.getImageData(0, 0, w, h);
     const p = data.data;
+    // a soft S curve (deeper blacks, cleaner whites) and a faint warm tone in the mid greys, like a printed portrait
+    const tone = new Uint8ClampedArray(256 * 3);
+    for (let v = 0; v < 256; v++) {
+      const t = v / 255;
+      const s = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+      const l = 255 * (0.55 * s + 0.45 * t);
+      const warm = 7 * Math.sin(Math.PI * t);
+      tone[v * 3] = l + warm;
+      tone[v * 3 + 1] = l + warm * 0.3;
+      tone[v * 3 + 2] = l - warm * 0.6;
+    }
     for (let i = 0; i < p.length; i += 4) {
-      const l = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
-      p[i] = p[i + 1] = p[i + 2] = Math.max(0, Math.min(255, (l - 128) * 1.08 + 128));
+      const v = Math.round(0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) * 3;
+      p[i] = tone[v];
+      p[i + 1] = tone[v + 1];
+      p[i + 2] = tone[v + 2];
     }
     o.putImageData(data, 0, 0);
   } else {
@@ -69,14 +82,23 @@ function drawPhoto(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, 
   return off;
 }
 
-/** A card: the photo with rounded top corners, and the name on a pink band under it, with a soft shadow. */
-function card(ctx: CanvasRenderingContext2D, font: string, pink: string, img: HTMLImageElement | null, name: string, photo: Box, band: Box) {
+/** The largest bold size at which every one of the names fits its band, so all the names in a group look the same. */
+function nameSize(ctx: CanvasRenderingContext2D, font: string, names: string[], band: Box) {
+  let size = band.h * 0.5;
+  const fits = () => names.every((n) => ctx.measureText(n).width <= band.w * 0.88);
+  ctx.font = `700 ${size}px ${font}`;
+  while (!fits() && size > 8) ctx.font = `700 ${(size -= 1)}px ${font}`;
+  return size;
+}
+
+/** A card: the photo with rounded top corners, and the name on a pink band under it, with a soft shadow and a hairline frame. */
+function card(ctx: CanvasRenderingContext2D, font: string, pink: string, img: HTMLImageElement | null, name: string, photo: Box, band: Box, size: number) {
   const r = photo.w * 0.045;
   const whole = { x: photo.x, y: photo.y, w: photo.w, h: photo.h + band.h };
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = photo.w * 0.09;
-  ctx.shadowOffsetY = photo.w * 0.03;
+  ctx.shadowColor = 'rgba(0,0,0,0.38)';
+  ctx.shadowBlur = photo.w * 0.07;
+  ctx.shadowOffsetY = photo.w * 0.02;
   ctx.fillStyle = pink;
   roundRect(ctx, whole, { tl: r, tr: r, br: r, bl: r });
   ctx.fill();
@@ -88,9 +110,14 @@ function card(ctx: CanvasRenderingContext2D, font: string, pink: string, img: HT
   ctx.drawImage(drawPhoto(ctx, img, photo), photo.x, photo.y, photo.w, photo.h);
   ctx.restore();
 
-  let size = band.h * 0.5;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = Math.max(1, photo.w * 0.005);
+  roundRect(ctx, whole, { tl: r, tr: r, br: r, bl: r });
+  ctx.stroke();
+  ctx.restore();
+
   ctx.font = `700 ${size}px ${font}`;
-  while (ctx.measureText(name).width > band.w * 0.88 && size > 8) ctx.font = `700 ${(size -= 1)}px ${font}`;
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -146,6 +173,10 @@ export async function drawClassPhoto(opts: {
   teacher: PhotoPerson | null;
   assistant: PhotoPerson | null;
   participants: PhotoPerson[];
+  /** extras: a fine grain with darker edges, an inner frame line, the studio's line at the bottom */
+  texture?: boolean;
+  doubleFrame?: boolean;
+  footer?: boolean;
 }): Promise<{ png: Blob; pdf: Blob }> {
   const L = classLayout(opts.participants.length, !!opts.assistant);
   const canvas = document.createElement('canvas');
@@ -182,10 +213,33 @@ export async function drawClassPhoto(opts: {
   glow.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, L.width, L.height);
+  if (opts.texture) {
+    const edge = ctx.createRadialGradient(L.width / 2, L.height / 2, L.width * 0.45, L.width / 2, L.height / 2, L.height * 0.75);
+    edge.addColorStop(0, 'rgba(0,0,0,0)');
+    edge.addColorStop(1, 'rgba(0,0,0,0.45)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, L.width, L.height);
+    const grain = ctx.getImageData(0, 0, L.width, L.height);
+    const g = grain.data;
+    let seed = 7;
+    for (let i = 0; i < g.length; i += 4) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      const n = ((seed >> 16) % 13) - 6;
+      g[i] += n;
+      g[i + 1] += n;
+      g[i + 2] += n;
+    }
+    ctx.putImageData(grain, 0, 0);
+  }
   // a thin pink frame around the page
   ctx.strokeStyle = pink;
   ctx.lineWidth = 6 * k;
   ctx.strokeRect(60 * k, 60 * k, L.width - 120 * k, L.height - 120 * k);
+  if (opts.doubleFrame) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 2 * k;
+    ctx.strokeRect(84 * k, 84 * k, L.width - 168 * k, L.height - 168 * k);
+  }
 
   if (logo) {
     ctx.save();
@@ -218,17 +272,49 @@ export async function drawClassPhoto(opts: {
   fit(date, 700, L.date.size, L.width * 0.82);
   ctx.fillText(date, L.date.x, L.date.y);
 
-  if (opts.teacher) card(ctx, font, pink, teacherImg, opts.teacher.name, L.teacher, L.teacherLabel);
-  if (opts.assistant && L.assistant && L.assistantLabel) card(ctx, font, pink, assistantImg, opts.assistant.name, L.assistant, L.assistantLabel);
+  // the teachers, each with a small grey role line under the card
+  const role = (text: string, b: Box) => {
+    ctx.font = `400 ${L.role.size}px ${font}`;
+    ctx.fillStyle = '#a3a3aa';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.direction = 'rtl';
+    ctx.fillText(text, b.x + b.w / 2, L.role.y);
+  };
+  if (opts.teacher) {
+    card(ctx, font, pink, teacherImg, opts.teacher.name, L.teacher, L.teacherLabel, nameSize(ctx, font, [opts.teacher.name], L.teacherLabel));
+    role('מנחה', L.teacher);
+  }
+  if (opts.assistant && L.assistant && L.assistantLabel) {
+    card(ctx, font, pink, assistantImg, opts.assistant.name, L.assistant, L.assistantLabel, nameSize(ctx, font, [opts.assistant.name], L.assistantLabel));
+    role('עוזר/ת הוראה', L.assistant);
+  }
 
-  // a short pink line with a dot between the teachers and the class
+  // the participants' heading, with a thin pink line on each side
+  const heading = 'משתתפי הסדנה';
+  ctx.font = `700 ${L.divider.size}px ${font}`;
+  ctx.fillStyle = '#d9d9de';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.direction = 'rtl';
+  ctx.fillText(heading, L.divider.x, L.divider.y);
+  const half = ctx.measureText(heading).width / 2 + 40 * k;
   ctx.fillStyle = pink;
-  ctx.fillRect(L.divider.x - L.divider.w / 2, L.divider.y - 3 * k, L.divider.w, 6 * k);
-  ctx.beginPath();
-  ctx.arc(L.divider.x, L.divider.y, 14 * k, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillRect(L.divider.x + half, L.divider.y - 2 * k, L.divider.w * 0.75, 4 * k);
+  ctx.fillRect(L.divider.x - half - L.divider.w * 0.75, L.divider.y - 2 * k, L.divider.w * 0.75, 4 * k);
 
-  opts.participants.forEach((p, i) => card(ctx, font, pink, people[i], p.name, L.people[i].photo, L.people[i].label));
+  if (L.people.length) {
+    const size = nameSize(ctx, font, opts.participants.map((p) => p.name), L.people[0].label);
+    opts.participants.forEach((p, i) => card(ctx, font, pink, people[i], p.name, L.people[i].photo, L.people[i].label, size));
+  }
+
+  if (opts.footer) {
+    ctx.font = `400 ${30 * k}px ${font}`;
+    ctx.fillStyle = '#8c8c93';
+    ctx.textAlign = 'center';
+    ctx.direction = 'rtl';
+    ctx.fillText('צ׳בק ישראל · www.chubbuckisrael.com', L.width / 2, L.height - 116 * k);
+  }
 
   const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the image.'))), 'image/png'));
   const jpeg = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the image.'))), 'image/jpeg', 0.92));
