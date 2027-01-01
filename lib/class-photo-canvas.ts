@@ -216,7 +216,7 @@ export async function drawClassPhoto(opts: {
     ctx.font = `${weight} ${size}px ${font}`;
     while (ctx.measureText(text).width > max && size > 10) ctx.font = `${weight} ${(size -= 2)}px ${font}`;
   };
-  // the headline on one line, in white: "קורס צ׳בק מתחילים - מרץ 2026"
+  // the headline on one line, in white: "סדנת מבוא לשיטת צ׳בק - מרץ 2026"
   const title = classTitle(opts);
   ctx.fillStyle = '#fff';
   fit(title, 700, L.course.size, L.width * 0.86);

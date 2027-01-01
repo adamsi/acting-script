@@ -1,7 +1,7 @@
 /** Class photos (תמונת מחזור): what the server, the admin screen and the join page share. */
 
 export const HEBREW_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
-export const DEFAULT_COURSE = 'קורס צ׳בק מתחילים';
+export const DEFAULT_COURSE = 'סדנת מבוא לשיטת צ׳בק';
 export const DEFAULT_TEACHER = 'שחר רוזן';
 
 export type Role = 'participant' | 'teacher' | 'assistant';
@@ -40,7 +40,7 @@ export interface JoinInfo {
   open: boolean;
 }
 
-/** The headline of the photo: "קורס צ׳בק מתחילים - מרץ 2020". */
+/** The headline of the photo: "סדנת מבוא לשיטת צ׳בק - מרץ 2026". */
 export const classTitle = (c: { course: string; month: number; year: number }) => `${c.course} - ${HEBREW_MONTHS[c.month - 1]} ${c.year}`;
 
 export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);

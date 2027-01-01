@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { classLayout, classTitle } from '../lib/class-photo-core';
+import { classLayout, classTitle, DEFAULT_COURSE } from '../lib/class-photo-core';
 import { join, readPhoto } from '../lib/class-photo';
 
 const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
 
 describe('class photo', () => {
   it('titles the photo like the original poster', () => {
-    expect(classTitle({ course: 'קורס צ׳בק מתחילים', month: 3, year: 2020 })).toBe('קורס צ׳בק מתחילים - מרץ 2020');
+    expect(classTitle({ course: DEFAULT_COURSE, month: 3, year: 2026 })).toBe('סדנת מבוא לשיטת צ׳בק - מרץ 2026');
   });
 
   it('fits any class on an A4 page, rows from the right, a short last row centred', () => {
