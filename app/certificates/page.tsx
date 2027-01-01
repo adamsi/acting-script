@@ -82,11 +82,18 @@ export default function Certificates() {
 
   /** Every certificate, with the file name it is saved as. */
   async function build(): Promise<{ file: string; data: Uint8Array }[]> {
-    const template = await (await apiBlob('/admin/certificates/template')).arrayBuffer();
+    const asset = async (name: string) => new Uint8Array(await (await fetch(`/certificate/${name}`)).arrayBuffer());
+    const [template, paper, signature, regular, bold] = await Promise.all([
+      apiBlob('/admin/certificates/template').then((b) => b.arrayBuffer()),
+      asset('paper.jpg'),
+      asset('signature.png'),
+      asset('arimo-regular.ttf'),
+      asset('arimo-bold.ttf'),
+    ]);
     const start = `${startYear}-${startMonth}`;
     const files = uniqueFileNames(names);
     const out = [];
-    for (let i = 0; i < names.length; i++) out.push({ file: files[i], data: await buildCertificate(template, { name: names[i], issued, start, background: 'white', language }) });
+    for (let i = 0; i < names.length; i++) out.push({ file: files[i], data: await buildCertificate(template, { name: names[i], issued, start, background: 'white', language }, { paper, signature, regular, bold }) });
     return out;
   }
 

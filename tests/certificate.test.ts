@@ -17,7 +17,10 @@ describe('certificates', () => {
     const text = await textOf(await buildCertificate(template, { name: 'דנה לוי & co', issued: '2026-12-04', start: '2026-03' }));
     expect(text.replace(/\u200F/g, '')).toContain('4 בדצמבר 2026');
     expect(text).toContain('הנני לאשר שדנה לוי &amp; co'); // no space after ש; & escaped in the XML
-    expect(text).toContain('שהתחילה ב מרץ בשנת 2026');
+    expect(text).toContain('שהתחילה במרץ בשנת 2026'); // no space after ב
+    expect(text).toContain('Ivana Chubbuck Studio – West Hollywood, LA');
+    expect(text).toContain('שחר רוזן');
+    expect(text).not.toContain('חתימה');
     expect(text).not.toMatch(/full name|Year {3}month|\bstart\b|\byear\b/);
   });
 
@@ -36,7 +39,7 @@ describe('certificates', () => {
     expect(text).toContain('December 4, 2026');
     expect(text).toContain('This is to certify that Dana Levi');
     expect(text).toContain('which began in March 2026');
-    expect(text).toContain('Signature');
+    expect(text).toContain('Shahar Rozen');
     expect(text).not.toMatch(/[א-ת]/);
     expect(doc).not.toMatch(/<w:bidi|<w:rtl/);
     const footers = await Promise.all(Object.keys(zip.files).filter((f) => f.startsWith('word/footer')).map((f) => zip.file(f)!.async('string')));
@@ -50,6 +53,26 @@ describe('certificates', () => {
       expect(styles).toContain('<w:rFonts w:ascii="Arimo" w:eastAsia="Arimo" w:hAnsi="Arimo" w:cs="Arimo" />');
       expect(styles).not.toMatch(/Theme="minor/);
     }
+  });
+
+  it('adds the paper, the signature picture and the embedded font', async () => {
+    const { readFileSync } = await import('fs');
+    const asset = (f: string) => new Uint8Array(readFileSync(`public/certificate/${f}`));
+    const extras = { paper: asset('paper.jpg'), signature: asset('signature.png'), regular: asset('arimo-regular.ttf'), bold: asset('arimo-bold.ttf') };
+    const zip = await JSZip.loadAsync(await buildCertificate(template, { name: 'דנה לוי', issued: '2026-12-04', start: '2026-03', background: 'white' }, extras));
+    const doc = await zip.file('word/document.xml')!.async('string');
+    expect(doc).toContain('r:embed="rIdCertPaper"');
+    expect(doc).toContain('behindDoc="1"');
+    expect(doc).toContain('r:embed="rIdCertSignature"');
+    expect(doc).not.toContain('Requires="wpi"'); // the ink strokes are replaced by the picture
+    expect(zip.file('word/media/certificate-paper.jpeg')).toBeTruthy();
+    const table = await zip.file('word/fontTable.xml')!.async('string');
+    expect(table).toMatch(/<w:font w:name="Arimo">[\s\S]*<w:embedRegular r:id="rIdFont1"[\s\S]*<w:embedBold r:id="rIdFont2"/);
+    expect(await zip.file('[Content_Types].xml')!.async('string')).toContain('Extension="odttf"');
+    // the stored font is the real font once the key is applied again
+    const { obfuscateFont } = await import('../lib/certificate');
+    const stored = await zip.file('word/fonts/arimo-regular.odttf')!.async('uint8array');
+    expect(Buffer.from(obfuscateFont(stored, '{6B2C9A41-3E5D-4F7A-9C1B-2D8E4F6A7B31}')).equals(Buffer.from(extras.regular))).toBe(true);
   });
 
   it('reads names from a pasted list, a CSV, a Word file and an Excel file', async () => {

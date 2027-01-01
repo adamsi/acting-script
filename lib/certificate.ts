@@ -23,6 +23,22 @@ export interface CertificateInput {
   language?: 'he' | 'en';
 }
 
+/**
+ * What the tool adds to the template, each optional (the files are in public/certificate):
+ * - paper: a full-page picture behind the text (a paper texture with thin corner lines), for the white version
+ * - signature: the signature, drawn from the template's own ink strokes, as a picture that every program shows
+ * - regular / bold: the Arimo font files, put inside the Word file so it looks the same on a computer without Arimo
+ */
+export interface CertificateExtras {
+  paper?: Uint8Array;
+  signature?: Uint8Array;
+  regular?: Uint8Array;
+  bold?: Uint8Array;
+}
+
+/** The printed name under the signature, in place of the template's word "חתימה". */
+const SIGNER = { he: 'שחר רוזן', en: 'Shahar Rozen' };
+
 /** "2026-12-04" -> "December 4, 2026"; "2026-03" -> "March 2026" */
 const englishDay = (day: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
@@ -44,7 +60,7 @@ const ENGLISH: [string, (i: CertificateInput) => string][] = [
   ["בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק", () => 'led by Shahar Rozen, who was certified to teach the technique by Ivana Chubbuck'],
   ['Chubbuck Studio – West Hollywood, LA Ivana', () => 'Ivana Chubbuck Studio – West Hollywood, LA'],
   ['היקף הסדנה הוא 18 מפגשים קבוצתיים של 5 שעות אקדמאיות. סה"כ 90 שעות אקדמאיות.', () => 'The workshop consisted of 18 group sessions of 5 academic hours each, 90 academic hours in total.'],
-  ['חתימה', () => 'Signature'],
+  ['חתימה', () => SIGNER.en],
   ["צ'בק ישראל. רחוב החשמל 7, תל אביב.", () => 'Chubbuck Israel, 7 HaChashmal St., Tel Aviv.'],
 ];
 
@@ -109,10 +125,12 @@ export function withFont(styles: string, font = CERTIFICATE_FONT): string {
 }
 
 /** One participant's certificate (.docx) from the template. */
-export async function buildCertificate(template: ArrayBuffer | Uint8Array, input: CertificateInput): Promise<Uint8Array> {
+export async function buildCertificate(template: ArrayBuffer | Uint8Array, input: CertificateInput, extras: CertificateExtras = {}): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(template);
-  const styles = zip.file('word/styles.xml');
-  if (styles) zip.file('word/styles.xml', withFont(await styles.async('string')));
+  // every part in Arimo: the styles, and the runs of the body, headers and footers that name a font of their own
+  for (const name of Object.keys(zip.files).filter((f) => /^word\/(styles|document|header\d*|footer\d*)\.xml$/.test(f))) {
+    zip.file(name, withFont(await zip.file(name)!.async('string')));
+  }
   const file = zip.file('word/document.xml');
   if (!file) throw new Error('The certificate template is not a Word document.');
   if (input.language === 'en') {
@@ -124,19 +142,143 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
     }
     const missing = ENGLISH.filter(([he]) => !found.has(he)).map(([he]) => he);
     if (missing.length) throw new Error(`The certificate template has changed; these lines were not found: ${missing.join(' | ')}`);
-    return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  } else {
+    const start = startText(input.start);
+    let doc = await file.async('string');
+    // right-to-left marks keep the Hebrew date in reading order (4, the month, the year) inside the right-to-left line
+    doc = fill(doc, 'Year   month    day', `\u200F${issuedText(input.issued).replace(/ /g, '\u200F ')}\u200F`);
+    // "הנני לאשר שדנה לוי": the name goes in the ש's own run, so no program can show a gap between them
+    doc = fill(doc, 'ש ', `ש${input.name.trim()}`);
+    doc = fill(doc, 'full name', '');
+    doc = fill(doc, 'לה ב ', 'לה ב'); // "שהתחילה במרץ": the month follows the ב with no space
+    doc = fill(doc, 'start', start.month);
+    doc = fill(doc, 'year', start.year);
+    // the studio's line in the order it is read, so every program shows "Ivana Chubbuck Studio – …"
+    doc = setLine(doc, 'Chubbuck Studio – West Hollywood, LA Ivana', 'Ivana Chubbuck Studio – West Hollywood, LA', 'ltr');
+    doc = setLine(doc, 'חתימה', SIGNER.he);
+    if (input.background === 'white') doc = onWhite(doc);
+    zip.file('word/document.xml', doc);
   }
-  const start = startText(input.start);
-  let doc = await file.async('string');
-  // right-to-left marks keep the Hebrew date in reading order (4, the month, the year) inside the right-to-left line
-  doc = fill(doc, 'Year   month    day', `\u200F${issuedText(input.issued).replace(/ /g, '\u200F ')}\u200F`);
-  doc = fill(doc, 'ש ', 'ש'); // "הנני לאשר שדנה לוי": the name follows the ש with no space
-  doc = fill(doc, 'full name', input.name.trim());
-  doc = fill(doc, 'start', start.month);
-  doc = fill(doc, 'year', start.year);
-  if (input.background === 'white') doc = onWhite(doc);
-  zip.file('word/document.xml', doc);
+  await addExtras(zip, extras);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+/** Puts `text` in place of the paragraph that reads `was` (its first run keeps the look, the others are emptied). */
+function setLine(doc: string, was: string, text: string, dir?: 'ltr'): string {
+  let hits = 0;
+  const out = doc.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => {
+    if (paragraphText(p).trim() !== was) return p;
+    hits++;
+    let first = true;
+    const q = p.replace(/<w:t(?: [^>]*)?>[^<]*<\/w:t>/g, () => {
+      const t = `<w:t xml:space="preserve">${first ? xml(text) : ''}</w:t>`;
+      first = false;
+      return t;
+    });
+    return dir === 'ltr' ? q.replace(/<w:rtl ?\/>/g, '') : q;
+  });
+  if (hits !== 1) throw new Error(`The certificate template should have the line "${was}" once, it has it ${hits} times.`);
+  return out;
+}
+
+const EMU_PER_TWIP = 635;
+const PIC_NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+/** Where the template's ink signature is (EMU, relative to its paragraph and column, as Word placed the ink). */
+const SIGNATURE_BOX = { x: 3764573, y: -450999, cx: 1114434, cy: 768204 }; // where the ink was, ending just above the printed name
+const INK_RUN = /<w:r(?: [^>]*)?>(?:<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<mc:AlternateContent><mc:Choice Requires="wpi">[\s\S]*?<\/mc:AlternateContent><\/w:r>/g;
+
+function picture(o: { id: number; name: string; rel: string; cx: number; cy: number; behind: boolean; h: string; v: string }): string {
+  return (
+    `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${o.behind ? 0 : 251660000}" behindDoc="${o.behind ? 1 : 0}" locked="${o.behind ? 1 : 0}" layoutInCell="1" allowOverlap="1">` +
+    `<wp:simplePos x="0" y="0"/>${o.h}${o.v}<wp:extent cx="${o.cx}" cy="${o.cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>` +
+    `<wp:docPr id="${o.id}" name="${o.name}"/><wp:cNvGraphicFramePr/><a:graphic ${PIC_NS}><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+    `<pic:pic><pic:nvPicPr><pic:cNvPr id="${o.id}" name="${o.name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${o.rel}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+    `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${o.cx}" cy="${o.cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`
+  );
+}
+
+/** Adds a relationship to a .rels part and returns its id. */
+function addRel(rels: string, id: string, type: string, target: string): string {
+  return rels.replace('</Relationships>', `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/></Relationships>`);
+}
+
+/**
+ * A font inside a Word file is stored "obfuscated": its first 32 bytes XOR the font key (a GUID, its bytes in
+ * reverse order), as the Office Open XML standard says.
+ */
+export function obfuscateFont(font: Uint8Array, guid: string): Uint8Array {
+  const hex = guid.replace(/[{}-]/g, '');
+  const key = Array.from({ length: 16 }, (_, i) => parseInt(hex.substr(30 - i * 2, 2), 16));
+  const out = new Uint8Array(font);
+  for (let i = 0; i < 32 && i < out.length; i++) out[i] ^= key[i % 16];
+  return out;
+}
+
+async function addExtras(zip: JSZip, extras: CertificateExtras) {
+  const docFile = 'word/document.xml';
+  const relsFile = 'word/_rels/document.xml.rels';
+  let doc = await zip.file(docFile)!.async('string');
+  let rels = await zip.file(relsFile)!.async('string');
+  if (extras.paper) {
+    const page = /<w:pgSz w:w="(\d+)" w:h="(\d+)"/.exec(doc);
+    const [cx, cy] = page ? [Number(page[1]) * EMU_PER_TWIP, Number(page[2]) * EMU_PER_TWIP] : [10692130, 7560310];
+    zip.file('word/media/certificate-paper.jpeg', extras.paper);
+    rels = addRel(rels, 'rIdCertPaper', 'image', 'media/certificate-paper.jpeg');
+    const run = picture({ id: 9101, name: 'Paper', rel: 'rIdCertPaper', cx, cy, behind: true, h: '<wp:positionH relativeFrom="page"><wp:align>center</wp:align></wp:positionH>', v: '<wp:positionV relativeFrom="page"><wp:align>center</wp:align></wp:positionV>' });
+    // in the first paragraph of the body, after its properties
+    doc = doc.replace(/(<w:body>\s*<w:p[ >](?:(?!<\/w:p>)[\s\S])*?)(<\/w:pPr>|(?=<w:r[ >]))/, (_, head, end) => `${head}${end ?? ''}${run}`);
+  }
+  if (extras.signature) {
+    const inks = doc.match(INK_RUN)?.length ?? 0;
+    if (inks) {
+      zip.file('word/media/certificate-signature.png', extras.signature);
+      rels = addRel(rels, 'rIdCertSignature', 'image', 'media/certificate-signature.png');
+      const b = SIGNATURE_BOX;
+      const run = picture({ id: 9102, name: 'Signature', rel: 'rIdCertSignature', cx: b.cx, cy: b.cy, behind: false, h: `<wp:positionH relativeFrom="column"><wp:posOffset>${b.x}</wp:posOffset></wp:positionH>`, v: `<wp:positionV relativeFrom="paragraph"><wp:posOffset>${b.y}</wp:posOffset></wp:positionV>` });
+      let first = true;
+      doc = doc.replace(INK_RUN, () => {
+        const r = first ? run : '';
+        first = false;
+        return r;
+      });
+    }
+  }
+  zip.file(docFile, doc);
+  zip.file(relsFile, rels);
+  if (extras.regular || extras.bold) await embedFont(zip, extras);
+}
+
+/** Puts Arimo (regular and bold) inside the Word file. */
+async function embedFont(zip: JSZip, extras: CertificateExtras) {
+  const tableFile = 'word/fontTable.xml';
+  const table = await zip.file(tableFile)?.async('string');
+  if (!table) return;
+  let rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  let embeds = '';
+  const faces = [['Regular', extras.regular, '{6B2C9A41-3E5D-4F7A-9C1B-2D8E4F6A7B31}'], ['Bold', extras.bold, '{9D4E1B72-5A6C-4B8D-8E2F-3C7A9B1D5E42}']] as const;
+  faces.forEach(([face, font, key], i) => {
+    if (!font) return;
+    zip.file(`word/fonts/arimo-${face.toLowerCase()}.odttf`, obfuscateFont(font, key));
+    rels = addRel(rels, `rIdFont${i + 1}`, 'font', `fonts/arimo-${face.toLowerCase()}.odttf`);
+    embeds += `<w:embed${face} r:id="rIdFont${i + 1}" w:fontKey="${key}"/>`;
+  });
+  const font = `<w:font w:name="${CERTIFICATE_FONT}"><w:panose1 w:val="020B0604020202020204"/><w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/>${embeds}</w:font>`;
+  let t = table.replace(/<w:font w:name="Arimo">[\s\S]*?<\/w:font>/, '');
+  if (!/xmlns:r=/.test(t)) t = t.replace('<w:fonts ', '<w:fonts xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+  zip.file(tableFile, t.replace('</w:fonts>', `${font}</w:fonts>`));
+  zip.file('word/_rels/fontTable.xml.rels', rels);
+  const typesFile = '[Content_Types].xml';
+  const types = await zip.file(typesFile)!.async('string');
+  if (!types.includes('Extension="odttf"')) zip.file(typesFile, types.replace('<Default ', '<Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/><Default '));
+  const settings = await zip.file('word/settings.xml')?.async('string');
+  if (settings && !settings.includes('<w:embedTrueTypeFonts')) {
+    // its place in the settings is after these, if they are there
+    const after = /<w:(?:displayBackgroundShape|doNotDisplayPageBoundaries|removeDateAndTime|removePersonalInformation|zoom|view|writeProtection)[^>]*\/>/g;
+    let at = -1;
+    for (const m of settings.matchAll(after)) at = Math.max(at, m.index! + m[0].length);
+    const s = at >= 0 ? settings.slice(0, at) + '<w:embedTrueTypeFonts/><w:saveSubsetFonts/>' + settings.slice(at) : settings.replace(/(<w:settings[^>]*>)/, '$1<w:embedTrueTypeFonts/><w:saveSubsetFonts/>');
+    zip.file('word/settings.xml', s);
+  }
 }
 
 /** The file a certificate is saved as: the participant's name, without characters a file name cannot have. */
