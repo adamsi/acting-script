@@ -1,7 +1,7 @@
 import fontkit from '@pdf-lib/fontkit';
 import JSZip from 'jszip';
 import { PDFDocument, rgb, type PDFFont } from 'pdf-lib';
-import { certificateLines, type CertificateExtras, type CertificateInput } from './certificate';
+import { BRAND_PINK, certificateLines, type CertificateExtras, type CertificateInput } from './certificate';
 
 /*
  * The certificate as a PDF, laid out as the Word file shows it (A4 landscape, the white version): the paper with
@@ -12,7 +12,9 @@ import { certificateLines, type CertificateExtras, type CertificateInput } from 
 const W = 841.89;
 const H = 595.28;
 const INK = rgb(0.15, 0.15, 0.15);
-const GREY = rgb(0.5, 0.5, 0.5);
+const SOFT = rgb(0.3, 0.3, 0.3);
+const FAINT = rgb(0.55, 0.55, 0.55);
+const PINK = rgb(...([0, 2, 4].map((i) => parseInt(BRAND_PINK.slice(i, i + 2), 16) / 255) as [number, number, number]));
 const MAX_WIDTH = 760;
 
 const HEBREW = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
@@ -73,7 +75,7 @@ export async function buildCertificatePdf(template: ArrayBuffer | Uint8Array, in
     const logo = await pdf.embedJpg(await logoFile.async('uint8array'));
     const w = 111;
     const h = (w * logo.height) / logo.width;
-    page.drawImage(logo, { x: (W - w) / 2, y: H - 89.5 - h, width: w, height: h });
+    page.drawImage(logo, { x: (W - w) / 2, y: H - 62.2 - h, width: w, height: h });
   }
 
   /** One centred line; `top` is its baseline measured from the top of the page, as in the Word file. */
@@ -84,17 +86,19 @@ export async function buildCertificatePdf(template: ArrayBuffer | Uint8Array, in
     page.drawText(drawn, { x: (W - font.widthOfTextAtSize(drawn, fit)) / 2, y: H - top, size: fit, font, color });
   };
 
-  line(lines.date, 185, bold, 14);
-  line(lines.certify, 239.5, bold, 18);
-  lines.body.forEach((text, i) => line(text, [290.6, 316.1, 341.6, 366.5, 392][i], bold, 14));
-  line(lines.signer, 464.7, bold, 14);
+  // the places of the Word file's lines (baselines, from the top of the page)
+  line(lines.date, 158.4, bold, 14);
+  line(lines.lead, 208, regular, 14, SOFT);
+  line(lines.name, 242, bold, 30);
+  page.drawLine({ start: { x: 312, y: H - 252 }, end: { x: 529.5, y: H - 252 }, thickness: 1, color: PINK });
+  lines.body.forEach((text, i) => line(text, [304.4, 329.2, 354.1, 379.6, 404.5][i], i === 0 ? bold : regular, 14, i === 0 ? INK : SOFT));
+  line(lines.signer, 477.8, bold, 14);
   if (extras.signature) {
     const sig = await pdf.embedPng(extras.signature);
     const w = 88;
     const h = (w * sig.height) / sig.width;
-    page.drawImage(sig, { x: (W - w) / 2 - 4, y: H - 482, width: w, height: h });
+    page.drawImage(sig, { x: (W - w) / 2 - 4, y: H - 495, width: w, height: h });
   }
-  line(lines.address, 531.5, bold, 11, GREY);
-  line(lines.contacts, 557.6, bold, 11, GREY);
+  line(lines.footer, 544.6, regular, 8.5, FAINT);
   return pdf.save();
 }

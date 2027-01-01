@@ -39,6 +39,9 @@ export interface CertificateExtras {
 /** The start of the Hebrew certificate's main line, before "ל" and the name. */
 const HEBREW_LEAD = 'תעודה זו מוענקת ';
 const STUDIO = 'Ivana Chubbuck Studio – West Hollywood, LA.';
+const CONTACTS = 'Chubbuckisrael@gmail.com · www.chubbuckisrael.com · Facebook: Chubbuck Israel · Instagram: Chubbuckisrael';
+/** The studio's pink (from the logo). */
+export const BRAND_PINK = 'E91454';
 
 /** The printed name under the signature, in place of the template's word "חתימה". */
 const SIGNER = { he: 'שחר רוזן', en: 'Shahar Rozen' };
@@ -112,6 +115,9 @@ export function certificateLines(input: CertificateInput) {
       signer: SIGNER.en,
       address: en("צ'בק ישראל. רחוב החשמל 7, תל אביב."),
       contacts,
+      lead: 'This is to certify that',
+      name,
+      footer: `Chubbuck Israel · 7 HaChashmal St., Tel Aviv · ${CONTACTS}`,
     };
   }
   const start = startText(input.start);
@@ -129,6 +135,9 @@ export function certificateLines(input: CertificateInput) {
     signer: SIGNER.he,
     address: "צ'בק ישראל. רחוב החשמל 7, תל אביב.",
     contacts,
+    lead: `${HEBREW_LEAD}ל`,
+    name,
+    footer: `צ'בק ישראל · רחוב החשמל 7, תל אביב · ${CONTACTS}`,
   };
 }
 
@@ -204,8 +213,61 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
     if (input.background === 'white') doc = onWhite(doc);
     zip.file('word/document.xml', doc);
   }
+  await restyle(zip, input);
   await addExtras(zip, extras);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+/** A paragraph of one run, in Arimo. */
+function paragraph(text: string, o: { size: number; bold?: boolean; color: string; rtl: boolean; pPr?: string }): string {
+  const rPr = `<w:rPr><w:rFonts w:ascii="${CERTIFICATE_FONT}" w:eastAsia="${CERTIFICATE_FONT}" w:hAnsi="${CERTIFICATE_FONT}" w:cs="${CERTIFICATE_FONT}" />${o.bold ? '<w:b /><w:bCs />' : ''}<w:color w:val="${o.color}" /><w:sz w:val="${o.size}" /><w:szCs w:val="${o.size}" />${o.rtl ? '<w:rtl />' : ''}</w:rPr>`;
+  return `<w:p><w:pPr>${o.pPr ?? ''}<w:jc w:val="center" />${rPr}</w:pPr><w:r>${rPr}<w:t xml:space="preserve">${xml(text)}</w:t></w:r></w:p>`;
+}
+
+/** Replaces the one paragraph whose text is `was` (trimmed) with `to`. */
+function replaceParagraph(part: string, was: string, to: string): string {
+  let hits = 0;
+  const flat = (t: string) => t.replace(/\s+/g, ' ').trim();
+  const out = part.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => (flat(paragraphText(p)) === flat(was) ? (hits++, to) : p));
+  if (hits !== 1) throw new Error(`The certificate should have the line "${was}" once, it has it ${hits} times.`);
+  return out;
+}
+
+/**
+ * The look: the participant's name large on a line of its own, a short pink line under it; the details in
+ * regular weight (only the line of the workshop stays bold); the address and contacts in one small light line.
+ */
+async function restyle(zip: JSZip, input: CertificateInput) {
+  const lines = certificateLines(input);
+  const rtl = lines.rtl;
+  const white = input.background === 'white';
+  const [ink, soft, faint] = white ? ['262626', '4D4D4D', '8C8C8C'] : ['FFFFFF', 'E6E6E6', 'BFBFBF'];
+  let doc = await zip.file('word/document.xml')!.async('string');
+  doc = replaceParagraph(
+    doc,
+    lines.certify,
+    paragraph(lines.lead, { size: 28, color: soft, rtl, pPr: '<w:spacing w:before="60" w:after="20" />' }) +
+      paragraph(lines.name, {
+        size: 60,
+        bold: true,
+        color: ink,
+        rtl,
+        // the border is as wide as the paragraph: the indents make it a short line under the name
+        pPr: `<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="${BRAND_PINK}" /></w:pBdr><w:spacing w:after="220" /><w:ind w:left="4800" w:right="4800" />`,
+      })
+  );
+  for (const text of lines.body.slice(1)) {
+    doc = doc.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => (paragraphText(p).trim() === text ? p.replace(/<w:b ?\/>|<w:bCs ?\/>/g, '').replace(/<w:color [^>]*\/>/g, `<w:color w:val="${soft}" />`) : p));
+  }
+  // the larger name takes room: the page starts a little higher, so everything stays on one page
+  doc = doc.replace(/(<w:pgMar [^>]*w:top=")1800(")/, '$11250$2');
+  zip.file('word/document.xml', doc);
+  for (const name of Object.keys(zip.files).filter((f) => /^word\/footer\d*\.xml$/.test(f))) {
+    const part = await zip.file(name)!.async('string');
+    if (!part.includes('Chubbuckisrael@gmail.com')) continue;
+    const footer = paragraph(lines.footer, { size: 17, color: faint, rtl, pPr: '<w:pStyle w:val="Footer" />' });
+    zip.file(name, replaceParagraph(replaceParagraph(part, lines.address, footer), lines.contacts, ''));
+  }
 }
 
 /** Puts `text` in place of the paragraph that reads `was` (its first run keeps the look, the others are emptied). */

@@ -39,13 +39,13 @@ describe('certificates', () => {
     const doc = await zip.file('word/document.xml')!.async('string');
     const text = await textOf(await zip.generateAsync({ type: 'uint8array' }));
     expect(text).toContain('December 4, 2026');
-    expect(text).toContain('This is to certify that Dana Levi');
+    expect(text).toContain('This is to certify thatDana Levi'); // the name is a line of its own
     expect(text).toContain('which began in March 2026.');
     expect(text).toContain('Shahar Rozen');
     expect(text).not.toMatch(/[א-ת]/);
     expect(doc).not.toMatch(/<w:bidi|<w:rtl/);
     const footers = await Promise.all(Object.keys(zip.files).filter((f) => f.startsWith('word/footer')).map((f) => zip.file(f)!.async('string')));
-    expect(footers.join('')).toContain('Chubbuck Israel, 7 HaChashmal St., Tel Aviv.');
+    expect(footers.join('')).toContain('Chubbuck Israel · 7 HaChashmal St., Tel Aviv · Chubbuckisrael@gmail.com'); // one line
   });
 
   it('sets every text in Arimo', async () => {
