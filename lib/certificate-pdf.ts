@@ -1,7 +1,7 @@
 import fontkit from '@pdf-lib/fontkit';
 import JSZip from 'jszip';
 import { PDFDocument, rgb, type PDFFont } from 'pdf-lib';
-import { BRAND_PINK, certificateLines, type CertificateExtras, type CertificateInput } from './certificate';
+import { certificateLines, type CertificateExtras, type CertificateInput } from './certificate';
 
 /*
  * The certificate as a PDF, laid out as the Word file shows it (A4 landscape, the white version): the paper with
@@ -14,7 +14,6 @@ const H = 595.28;
 const INK = rgb(0.15, 0.15, 0.15);
 const SOFT = rgb(0.3, 0.3, 0.3);
 const FAINT = rgb(0.55, 0.55, 0.55);
-const PINK = rgb(...([0, 2, 4].map((i) => parseInt(BRAND_PINK.slice(i, i + 2), 16) / 255) as [number, number, number]));
 const MAX_WIDTH = 760;
 
 const HEBREW = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
@@ -90,14 +89,13 @@ export async function buildCertificatePdf(template: ArrayBuffer | Uint8Array, in
   line(lines.date, 158.4, bold, 14);
   line(lines.lead, 208, regular, 14, SOFT);
   line(lines.name, 242, bold, 30);
-  page.drawLine({ start: { x: 312, y: H - 252 }, end: { x: 529.5, y: H - 252 }, thickness: 1, color: PINK });
-  lines.body.forEach((text, i) => line(text, [304.4, 329.2, 354.1, 379.6, 404.5][i], i === 0 ? bold : regular, 14, i === 0 ? INK : SOFT));
-  line(lines.signer, 477.8, bold, 14);
+  lines.body.forEach((text, i) => line(text, [288.6, 314.2, 339.7, 364.6, 390.7][i], i === 0 ? bold : regular, 14, i === 0 ? INK : SOFT));
+  line(lines.signer, 467.3, bold, 14);
   if (extras.signature) {
     const sig = await pdf.embedPng(extras.signature);
     const w = 88;
     const h = (w * sig.height) / sig.width;
-    page.drawImage(sig, { x: (W - w) / 2 - 4, y: H - 495, width: w, height: h });
+    page.drawImage(sig, { x: (W - w) / 2 - 4, y: H - 484.6, width: w, height: h });
   }
   line(lines.footer, 544.6, regular, 8.5, FAINT);
   return pdf.save();

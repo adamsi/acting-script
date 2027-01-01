@@ -17,7 +17,7 @@ describe('certificates', () => {
     const text = await textOf(await buildCertificate(template, { name: 'דנה לוי & co', issued: '2026-12-04', start: '2026-03' }));
     expect(text.replace(/\u200F/g, '')).toContain('4 בדצמבר 2026');
     expect(text).toContain('תעודה זו מוענקת לדנה לוי &amp; co'); // no space after ל; & escaped in the XML
-    expect(text).toContain("על סיום סדנת משחק למתחילים בשיטת צ'בק, שנפתחה במרץ 2026."); // worded for everyone
+    expect(text).toContain("על סיום סדנת המבוא לשיטת צ'בק, שנפתחה במרץ 2026."); // worded for everyone
     expect(text).toContain("בהנחיית שחר רוזן, שהוסמך ללמד את השיטה על ידי איוונה צ'בק,");
     expect(text).not.toMatch(/הנני לאשר|סיים/);
     expect(text).toContain('Ivana Chubbuck Studio – West Hollywood, LA.');

@@ -40,8 +40,6 @@ export interface CertificateExtras {
 const HEBREW_LEAD = 'תעודה זו מוענקת ';
 const STUDIO = 'Ivana Chubbuck Studio – West Hollywood, LA.';
 const CONTACTS = 'Chubbuckisrael@gmail.com · www.chubbuckisrael.com · Facebook: Chubbuck Israel · Instagram: Chubbuckisrael';
-/** The studio's pink (from the logo). */
-export const BRAND_PINK = 'E91454';
 
 /** The printed name under the signature, in place of the template's word "חתימה". */
 const SIGNER = { he: 'שחר רוזן', en: 'Shahar Rozen' };
@@ -62,7 +60,7 @@ const englishMonth = (month: string) => {
 const ENGLISH: [string, (i: CertificateInput) => string][] = [
   ['Year   month    day', (i) => englishDay(i.issued)],
   ['הנני לאשר ש full name', (i) => `This is to certify that ${i.name.trim()}`],
-  ["סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב start בשנת year", (i) => `has completed a beginners' acting workshop in the Chubbuck Technique, which began in ${englishMonth(i.start)}.`],
+  ["סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב start בשנת year", (i) => `has completed the introductory workshop in the Chubbuck Technique, which began in ${englishMonth(i.start)}.`],
   ["הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל", () => 'The workshop was held as part of the Chubbuck Israel workshops,'],
   ["בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק", () => 'led by Shahar Rozen, who was certified to teach the technique by Ivana Chubbuck,'],
   ['Chubbuck Studio – West Hollywood, LA Ivana', () => STUDIO],
@@ -126,7 +124,7 @@ export function certificateLines(input: CertificateInput) {
     date: issuedText(input.issued),
     certify: `${HEBREW_LEAD}ל${name}`,
     body: [
-      `על סיום סדנת משחק למתחילים בשיטת צ'בק, שנפתחה ב${start.month} ${start.year}.`,
+      `על סיום סדנת המבוא לשיטת צ'בק, שנפתחה ב${start.month} ${start.year}.`,
       "הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל,",
       "בהנחיית שחר רוזן, שהוסמך ללמד את השיטה על ידי איוונה צ'בק,",
       STUDIO,
@@ -234,7 +232,7 @@ function replaceParagraph(part: string, was: string, to: string): string {
 }
 
 /**
- * The look: the participant's name large on a line of its own, a short pink line under it; the details in
+ * The look: the participant's name large on a line of its own, close to the lines under it; the details in
  * regular weight (only the line of the workshop stays bold); the address and contacts in one small light line.
  */
 async function restyle(zip: JSZip, input: CertificateInput) {
@@ -252,8 +250,7 @@ async function restyle(zip: JSZip, input: CertificateInput) {
         bold: true,
         color: ink,
         rtl,
-        // the border is as wide as the paragraph: the indents make it a short line under the name
-        pPr: `<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="${BRAND_PINK}" /></w:pBdr><w:spacing w:after="220" /><w:ind w:left="4800" w:right="4800" />`,
+        pPr: '<w:spacing w:after="100" />',
       })
   );
   for (const text of lines.body.slice(1)) {
