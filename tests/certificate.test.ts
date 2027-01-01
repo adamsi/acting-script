@@ -17,9 +17,10 @@ describe('certificates', () => {
     const text = await textOf(await buildCertificate(template, { name: 'דנה לוי & co', issued: '2026-12-04', start: '2026-03' }));
     expect(text.replace(/\u200F/g, '')).toContain('4 בדצמבר 2026');
     expect(text).toContain('תעודה זו מוענקת לדנה לוי &amp; co'); // no space after ל; & escaped in the XML
-    expect(text).toContain("על סיום סדנת משחק למתחילים בשיטת צ'בק, שנפתחה במרץ 2026"); // worded for everyone
+    expect(text).toContain("על סיום סדנת משחק למתחילים בשיטת צ'בק, שנפתחה במרץ 2026."); // worded for everyone
+    expect(text).toContain("בהנחיית שחר רוזן, שהוסמך ללמד את השיטה על ידי איוונה צ'בק,");
     expect(text).not.toMatch(/הנני לאשר|סיים/);
-    expect(text).toContain('Ivana Chubbuck Studio – West Hollywood, LA');
+    expect(text).toContain('Ivana Chubbuck Studio – West Hollywood, LA.');
     expect(text).toContain('שחר רוזן');
     expect(text).not.toContain('חתימה');
     expect(text).not.toMatch(/full name|Year {3}month|\bstart\b|\byear\b/);
@@ -39,7 +40,7 @@ describe('certificates', () => {
     const text = await textOf(await zip.generateAsync({ type: 'uint8array' }));
     expect(text).toContain('December 4, 2026');
     expect(text).toContain('This is to certify that Dana Levi');
-    expect(text).toContain('which began in March 2026');
+    expect(text).toContain('which began in March 2026.');
     expect(text).toContain('Shahar Rozen');
     expect(text).not.toMatch(/[א-ת]/);
     expect(doc).not.toMatch(/<w:bidi|<w:rtl/);

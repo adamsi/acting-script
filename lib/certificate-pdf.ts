@@ -78,7 +78,8 @@ export async function buildCertificatePdf(template: ArrayBuffer | Uint8Array, in
 
   /** One centred line; `top` is its baseline measured from the top of the page, as in the Word file. */
   const line = (text: string, top: number, font: PDFFont, size: number, color = INK) => {
-    const drawn = lines.rtl ? forFontkit(visualOrder(text)) : text;
+    // a line with no Hebrew (the studio's) is left to right even on the Hebrew certificate
+    const drawn = lines.rtl && HEBREW.test(text) ? forFontkit(visualOrder(text)) : text;
     const fit = Math.min(size, (size * MAX_WIDTH) / Math.max(1, font.widthOfTextAtSize(drawn, size)));
     page.drawText(drawn, { x: (W - font.widthOfTextAtSize(drawn, fit)) / 2, y: H - top, size: fit, font, color });
   };

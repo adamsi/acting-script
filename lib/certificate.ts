@@ -38,6 +38,7 @@ export interface CertificateExtras {
 
 /** The start of the Hebrew certificate's main line, before "ל" and the name. */
 const HEBREW_LEAD = 'תעודה זו מוענקת ';
+const STUDIO = 'Ivana Chubbuck Studio – West Hollywood, LA.';
 
 /** The printed name under the signature, in place of the template's word "חתימה". */
 const SIGNER = { he: 'שחר רוזן', en: 'Shahar Rozen' };
@@ -58,10 +59,10 @@ const englishMonth = (month: string) => {
 const ENGLISH: [string, (i: CertificateInput) => string][] = [
   ['Year   month    day', (i) => englishDay(i.issued)],
   ['הנני לאשר ש full name', (i) => `This is to certify that ${i.name.trim()}`],
-  ["סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב start בשנת year", (i) => `has completed a beginners' acting workshop in the Chubbuck Technique, which began in ${englishMonth(i.start)}`],
-  ["הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל", () => 'The workshop was held as part of the Chubbuck Israel workshops'],
-  ["בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק", () => 'led by Shahar Rozen, who was certified to teach the technique by Ivana Chubbuck'],
-  ['Chubbuck Studio – West Hollywood, LA Ivana', () => 'Ivana Chubbuck Studio – West Hollywood, LA'],
+  ["סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב start בשנת year", (i) => `has completed a beginners' acting workshop in the Chubbuck Technique, which began in ${englishMonth(i.start)}.`],
+  ["הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל", () => 'The workshop was held as part of the Chubbuck Israel workshops,'],
+  ["בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק", () => 'led by Shahar Rozen, who was certified to teach the technique by Ivana Chubbuck,'],
+  ['Chubbuck Studio – West Hollywood, LA Ivana', () => STUDIO],
   ['היקף הסדנה הוא 18 מפגשים קבוצתיים של 5 שעות אקדמאיות. סה"כ 90 שעות אקדמאיות.', () => 'The workshop consisted of 18 group sessions of 5 academic hours each, 90 academic hours in total.'],
   ['חתימה', () => SIGNER.en],
   ["צ'בק ישראל. רחוב החשמל 7, תל אביב.", () => 'Chubbuck Israel, 7 HaChashmal St., Tel Aviv.'],
@@ -119,10 +120,10 @@ export function certificateLines(input: CertificateInput) {
     date: issuedText(input.issued),
     certify: `${HEBREW_LEAD}ל${name}`,
     body: [
-      `על סיום סדנת משחק למתחילים בשיטת צ'בק, שנפתחה ב${start.month} ${start.year}`,
-      "הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל",
-      "בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק",
-      'Ivana Chubbuck Studio – West Hollywood, LA',
+      `על סיום סדנת משחק למתחילים בשיטת צ'בק, שנפתחה ב${start.month} ${start.year}.`,
+      "הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל,",
+      "בהנחיית שחר רוזן, שהוסמך ללמד את השיטה על ידי איוונה צ'בק,",
+      STUDIO,
       'היקף הסדנה הוא 18 מפגשים קבוצתיים של 5 שעות אקדמאיות. סה"כ 90 שעות אקדמאיות.',
     ],
     signer: SIGNER.he,
@@ -195,8 +196,10 @@ export async function buildCertificate(template: ArrayBuffer | Uint8Array, input
     doc = fill(doc, 'ש ', `ל${input.name.trim()}`);
     doc = fill(doc, 'full name', '');
     doc = setLine(doc, "סיים/סיימה סדנת משחק למתחילים בשיטת צ'בק שהתחילה ב start בשנת year", lines.body[0]);
-    // the studio's line in the order it is read, so every program shows "Ivana Chubbuck Studio – …"
-    doc = setLine(doc, 'Chubbuck Studio – West Hollywood, LA Ivana', 'Ivana Chubbuck Studio – West Hollywood, LA', 'ltr');
+    doc = setLine(doc, "הסדנה התקיימה במסגרת הסדנאות של צ'בק ישראל", lines.body[1]);
+    doc = setLine(doc, "בהנחיית שחר רוזן שהוסמך ללמד את השיטה על ידי איוונה צ'בק", lines.body[2]);
+    // the studio's line in the order it is read, left to right, so every program shows "Ivana Chubbuck Studio – …, LA."
+    doc = setLine(doc, 'Chubbuck Studio – West Hollywood, LA Ivana', STUDIO, 'ltr');
     doc = setLine(doc, 'חתימה', SIGNER.he);
     if (input.background === 'white') doc = onWhite(doc);
     zip.file('word/document.xml', doc);
@@ -217,7 +220,8 @@ function setLine(doc: string, was: string, text: string, dir?: 'ltr'): string {
       first = false;
       return t;
     });
-    return dir === 'ltr' ? q.replace(/<w:rtl ?\/>/g, '') : q;
+    // a left-to-right paragraph: its runs lose <w:rtl/>, and the paragraph says it is not right to left
+    return dir === 'ltr' ? q.replace(/<w:rtl ?\/>/g, '').replace(/<w:pPr>(?:<w:bidi ?\/>)?/, '<w:pPr><w:bidi w:val="0" />') : q;
   });
   if (hits !== 1) throw new Error(`The certificate template should have the line "${was}" once, it has it ${hits} times.`);
   return out;
