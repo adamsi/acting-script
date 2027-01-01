@@ -133,8 +133,9 @@ export function certificateLines(input: CertificateInput) {
     signer: SIGNER.he,
     address: "צ'בק ישראל. רחוב החשמל 7, תל אביב.",
     contacts,
-    lead: `${HEBREW_LEAD}ל`,
-    name,
+    // the ל goes with the name ("לדנה לוי"), not left hanging at the end of the line above
+    lead: HEBREW_LEAD.trim(),
+    name: `ל${name}`,
     footer: `צ'בק ישראל · רחוב החשמל 7, תל אביב · ${CONTACTS}`,
   };
 }

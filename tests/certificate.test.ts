@@ -16,7 +16,7 @@ describe('certificates', () => {
   it('fills every place in the template', async () => {
     const text = await textOf(await buildCertificate(template, { name: 'דנה לוי & co', issued: '2026-12-04', start: '2026-03' }));
     expect(text.replace(/\u200F/g, '')).toContain('4 בדצמבר 2026');
-    expect(text).toContain('תעודה זו מוענקת לדנה לוי &amp; co'); // no space after ל; & escaped in the XML
+    expect(text).toContain('תעודה זו מוענקתלדנה לוי &amp; co'); // two lines: the ל starts the name's line; & escaped in the XML
     expect(text).toContain("על סיום סדנת המבוא לשיטת צ'בק, שנפתחה במרץ 2026."); // worded for everyone
     expect(text).toContain("בהנחיית שחר רוזן, שהוסמך ללמד את השיטה על ידי איוונה צ'בק,");
     expect(text).not.toMatch(/הנני לאשר|סיים/);
